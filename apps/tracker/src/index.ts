@@ -1,3 +1,9 @@
 import { app } from "./app";
+import { consumeQueue } from "./writer";
 
-export default app;
+export { app };
+
+export default {
+  fetch: app.fetch,
+  queue: consumeQueue,
+};
