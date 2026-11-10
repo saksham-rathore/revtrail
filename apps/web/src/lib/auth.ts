@@ -1,6 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { createDb, schema } from "@revtrail/db";
 import { betterAuth } from "better-auth";
+import { sendEmail } from "@/lib/email";
 import { getEnv } from "@/lib/env";
 
 const env = getEnv();
@@ -28,9 +29,64 @@ export const auth = betterAuth({
       clientSecret: env.GOOGLE_CLIENT_SECRET,
     },
   },
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    minPasswordLength: 8,
+    sendResetPassword: async ({ user, url }) => {
+      const name = escapeHtml(user.name);
+      const link = escapeHtml(url);
+      await sendEmail({
+        to: user.email,
+        subject: "Reset your Revtrail password",
+        html: `<p>Hi ${name},</p><p>Use the link below to choose a new password.</p><p><a href="${link}">Reset password</a></p>`,
+        text: `Hi ${user.name},\n\nChoose a new password: ${url}`,
+      });
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      const name = escapeHtml(user.name);
+      const link = escapeHtml(url);
+      await sendEmail({
+        to: user.email,
+        subject: "Verify your Revtrail email",
+        html: `<p>Hi ${name},</p><p>Confirm your email address to finish setting up Revtrail.</p><p><a href="${link}">Verify email</a></p>`,
+        text: `Hi ${user.name},\n\nVerify your email address: ${url}`,
+      });
+    },
+  },
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-up/email": { window: 60, max: 5 },
+      "/request-password-reset": { window: 60, max: 5 },
+      "/send-verification-email": { window: 60, max: 5 },
+      "/reset-password": { window: 60, max: 5 },
+    },
+  },
   advanced: {
     ipAddress: {
+      // Analytics and auth sessions do not need to retain client IP addresses.
       disableIpTracking: true,
     },
   },
 });
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character] ?? character;
+  });
+}
