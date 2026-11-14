@@ -1,0 +1,24 @@
+{
+  "name": "revtrail",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --parallel --filter web --filter tracker dev",
+    "build": "bun run --filter web build && bun run --filter tracker build",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.7",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}
