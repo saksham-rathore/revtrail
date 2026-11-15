@@ -1,0 +1,206 @@
+.section {
+  display: grid;
+  gap: 20px;
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--dash-soft-border);
+  border-radius: 8px;
+  background: var(--dash-bg);
+}
+
+.statusLabel {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.statusActive {
+  color: var(--dash-accent);
+}
+
+.statusPending {
+  color: var(--dash-muted);
+}
+
+.statusDisconnected {
+  color: var(--dash-muted);
+}
+
+.setupGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
+  gap: 24px;
+}
+
+.instructions,
+.connectPanel {
+  min-width: 0;
+}
+
+.instructions h3,
+.connectPanel h3,
+.snippetSection h3 {
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 640;
+}
+
+.instructions > p,
+.connectPanel > p,
+.snippetSection > p {
+  margin: 0 0 12px;
+  color: var(--dash-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.urlRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--dash-border);
+  border-radius: 7px;
+  background: var(--dash-bg);
+}
+
+.urlRow code {
+  min-width: 0;
+  overflow: auto;
+  color: var(--dash-ink);
+  font-size: 11px;
+  white-space: nowrap;
+  scrollbar-color: var(--dash-border) transparent;
+}
+
+.copyButton {
+  min-height: 30px;
+  flex: 0 0 auto;
+  padding: 0 9px;
+  border: 1px solid var(--dash-border);
+  border-radius: 6px;
+  background: var(--dash-panel);
+  color: var(--dash-ink);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.copyButton:hover {
+  border-color: var(--dash-accent);
+  background: var(--dash-accent-soft);
+}
+
+.copyButton:focus-visible {
+  outline: 2px solid var(--dash-accent);
+  outline-offset: 2px;
+}
+
+.steps {
+  display: grid;
+  gap: 9px;
+  margin: 15px 0 0;
+  padding-left: 21px;
+  color: var(--dash-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.steps strong {
+  color: var(--dash-ink);
+  font-weight: 600;
+}
+
+.steps code {
+  color: var(--dash-ink);
+  font-size: 11px;
+}
+
+.connectPanel {
+  align-self: start;
+  padding: 15px;
+  border: 1px solid var(--dash-border);
+  border-radius: 8px;
+  background: var(--dash-bg);
+}
+
+.secretForm {
+  display: grid;
+  gap: 9px;
+}
+
+.secretForm label {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.disconnectForm {
+  margin-top: 10px;
+}
+
+.snippetSection {
+  padding-top: 17px;
+  border-top: 1px solid var(--dash-soft-border);
+}
+
+.snippetSection pre {
+  max-width: 100%;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  border: 1px solid var(--dash-border);
+  border-radius: 8px;
+  background: var(--dash-bg);
+  color: var(--dash-ink);
+  font-size: 11px;
+  line-height: 1.65;
+  tab-size: 2;
+  scrollbar-color: var(--dash-border) transparent;
+}
+
+.snippetSection code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+@media (max-width: 760px) {
+  .setupGrid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .statusRow {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .urlRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
