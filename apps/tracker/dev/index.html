@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Revtrail · local test</title>
+    <script defer src="http://localhost:8787/trail.js" data-site="site_dev" data-allow-localhost></script>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #202923;
+        background: #f5f7f5;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      main { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 36px 0 64px; }
+      header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 28px; }
+      h1 { margin: 0; font-size: 25px; letter-spacing: -0.04em; }
+      h2 { margin: 0 0 14px; font-size: 17px; letter-spacing: -0.02em; }
+      p { color: #65716a; }
+      .identity { text-align: right; color: #65716a; font-size: 13px; }
+      .identity strong { display: block; margin-top: 5px; color: #202923; font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
+      .card { background: #fff; border: 1px solid #e2e8e3; border-radius: 12px; padding: 20px; margin-bottom: 18px; box-shadow: 0 2px 8px #22332208; }
+      .current { margin: 6px 0 0; font-size: 14px; }
+      code { color: #30483a; background: #eef3ef; border-radius: 5px; padding: 2px 6px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 17px; }
+      button, .link-button { border: 1px solid #d6dfd8; border-radius: 7px; background: #fff; color: #26352b; font: inherit; font-size: 13px; padding: 9px 12px; cursor: pointer; text-decoration: none; }
+      button:hover, .link-button:hover { border-color: #77917d; background: #f7faf7; }
+      button:focus-visible, a:focus-visible { outline: 3px solid #91b89a; outline-offset: 2px; }
+      .primary { border-color: #285d39; background: #285d39; color: #fff; }
+      .primary:hover { border-color: #204d2f; background: #204d2f; }
+      .note { margin: 14px 0 0; font-size: 13px; }
+      .log { min-height: 28px; max-height: 112px; overflow: auto; margin: 12px 0 0; padding: 0; list-style: none; color: #5c6b60; font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .log li::before { content: "› "; color: #468456; }
+      .tables { display: grid; grid-template-columns: 1fr; gap: 18px; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+      th { color: #69766c; font-weight: 550; white-space: nowrap; }
+      th, td { border-bottom: 1px solid #edf0ed; padding: 9px 10px; vertical-align: top; }
+      td { max-width: 280px; overflow-wrap: anywhere; }
+      tbody tr:last-child td { border-bottom: 0; }
+      .empty { color: #8a958c; }
+      @media (min-width: 900px) { .tables { grid-template-columns: 1fr 1fr; } .tables .events { grid-column: 1 / -1; } }
+      @media (max-width: 600px) { main { width: min(100% - 24px, 1180px); padding-top: 24px; } header { flex-direction: column; } .identity { text-align: left; } .card { padding: 15px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Revtrail · local test</h1>
+          <p class="current">Current path: <code id="current-path">/</code></p>
+        </div>
+        <div class="identity">Visitor ID<strong id="visitor-id">Waiting for trail.js…</strong></div>
+      </header>
+
+      <section class="card" aria-labelledby="actions-title">
+        <h2 id="actions-title">Send test events</h2>
+        <div class="actions">
+          <button type="button" class="primary" id="pricing">Go to /pricing (SPA)</button>
+          <button type="button" id="about">Go to /about (SPA)</button>
+          <a class="link-button" id="utms" href="/docs?utm_source=test&amp;utm_medium=email&amp;utm_campaign=launch&amp;gclid=abc">Reload with UTMs</a>
+          <button type="button" id="signup">Track signup</button>
+          <button type="button" id="identify">Identify user_42</button>
+          <button type="button" id="old-style">Old-style call</button>
+        </div>
+        <p class="note">Events are saved in batches, so new rows appear within ~5 seconds.</p>
+        <ul class="log" id="client-log" aria-live="polite"></ul>
+      </section>
+
+      <div class="tables">
+        <section class="card events" aria-labelledby="events-title">
+          <h2 id="events-title">Events</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Time</th><th>Type</th><th>Name</th><th>Path</th><th>Duration</th><th>Props</th></tr></thead>
+            <tbody id="events-body"></tbody>
+          </table></div>
+        </section>
+        <section class="card" aria-labelledby="sessions-title">
+          <h2 id="sessions-title">Sessions</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Started</th><th>Entry → exit</th><th>Views</th><th>Referrer</th><th>UTM</th><th>Location / device</th></tr></thead>
+            <tbody id="sessions-body"></tbody>
+          </table></div>
+        </section>
+        <section class="card" aria-labelledby="visitors-title">
+          <h2 id="visitors-title">Visitors</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Visitor ID</th><th>First seen</th><th>Last seen</th><th>User ID</th><th>First UTM source</th></tr></thead>
+            <tbody id="visitors-body"></tbody>
+          </table></div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const currentPath = document.querySelector("#current-path");
+      const visitorId = document.querySelector("#visitor-id");
+      const clientLog = document.querySelector("#client-log");
+
+      function log(message) {
+        const item = document.createElement("li");
+        item.textContent = `${new Date().toLocaleTimeString()} ${message}`;
+        clientLog.prepend(item);
+        while (clientLog.children.length > 8) clientLog.lastElementChild.remove();
+      }
+
+      function updatePath() {
+        currentPath.textContent = location.pathname;
+      }
+
+      function trailApi() {
+        return window.trail;
+      }
+
+      function navigate(path) {
+        history.pushState({}, "", path);
+        updatePath();
+        log(`sent pageview ${path}`);
+      }
+
+      document.querySelector("#pricing").addEventListener("click", () => navigate("/pricing"));
+      document.querySelector("#about").addEventListener("click", () => navigate("/about"));
+      document.querySelector("#signup").addEventListener("click", () => {
+        trailApi()?.track("signup", { plan: "pro" });
+        log("sent signup { plan: pro }");
+      });
+      document.querySelector("#identify").addEventListener("click", () => {
+        trailApi()?.identify("user_42");
+        log("sent identify user_42");
+      });
+      document.querySelector("#old-style").addEventListener("click", () => {
+        trailApi()?.("track", "clicked_cta");
+        log("sent old-style clicked_cta");
+      });
+      document.querySelector("#utms").addEventListener("click", () => log("reloading /docs with UTMs and gclid"));
+      window.addEventListener("popstate", updatePath);
+
+      const refreshVisitor = () => {
+        const id = trailApi()?.visitorId?.();
+        if (id) {
+          visitorId.textContent = id;
+          clearInterval(visitorTimer);
+        }
+      };
+      const visitorTimer = setInterval(refreshVisitor, 200);
+      refreshVisitor();
+      updatePath();
+
+      function cell(value) {
+        const td = document.createElement("td");
+        td.textContent = value == null || value === "" ? "—" : String(value);
+        return td;
+      }
+
+      function renderRows(target, rows, columns, emptyMessage) {
+        const body = document.querySelector(target);
+        body.replaceChildren();
+        if (!rows.length) {
+          const row = document.createElement("tr");
+          const empty = cell(emptyMessage);
+          empty.className = "empty";
+          empty.colSpan = columns.length;
+          row.append(empty);
+          body.append(row);
+          return;
+        }
+        for (const item of rows) {
+          const row = document.createElement("tr");
+          for (const column of columns) {
+            const value = column(item);
+            row.append(cell(typeof value === "object" && value !== null ? JSON.stringify(value) : value));
+          }
+          body.append(row);
+        }
+      }
+
+      async function refresh() {
+        try {
+          const response = await fetch("/api/recent", { cache: "no-store" });
+          if (!response.ok) throw new Error("Request failed");
+          const data = await response.json();
+          renderRows("#events-body", data.events, [
+            (row) => new Date(row.ts).toLocaleTimeString(),
+            (row) => row.type,
+            (row) => row.name,
+            (row) => row.path,
+            (row) => row.duration_ms == null ? null : `${row.duration_ms} ms`,
+            (row) => row.props,
+          ], "No events yet");
+          renderRows("#sessions-body", data.sessions, [
+            (row) => new Date(row.started_at).toLocaleTimeString(),
+            (row) => `${row.entry_path} → ${row.exit_path || "—"}`,
+            (row) => row.pageviews,
+            (row) => row.referrer_host,
+            (row) => [row.utm_source, row.utm_medium, row.utm_campaign].filter(Boolean).join(" / "),
+            (row) => [row.country, row.city, row.device, row.browser, row.os].filter(Boolean).join(" · "),
+          ], "No sessions yet");
+          renderRows("#visitors-body", data.visitors, [
+            (row) => row.visitor_id,
+            (row) => new Date(row.first_seen).toLocaleTimeString(),
+            (row) => new Date(row.last_seen).toLocaleTimeString(),
+            (row) => row.user_id,
+            (row) => row.first_utm_source,
+          ], "No visitors yet");
+        } catch {
+          log("could not refresh Neon data; retrying…");
+        }
+      }
+
+      refresh();
+      setInterval(refresh, 2000);
+    </script>
+  </body>
+</html>
