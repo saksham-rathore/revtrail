@@ -1,0 +1,437 @@
+.page {
+  display: grid;
+  gap: 19px;
+}
+.pageHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.pageHeading h2 {
+  margin: 0 0 3px;
+  font-size: 24px;
+  font-weight: 640;
+  letter-spacing: -0.04em;
+  line-height: 1.22;
+}
+.pageHeading p {
+  margin: 0;
+  color: var(--dash-muted);
+  font-size: 12px;
+}
+.connectionStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  color: var(--dash-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dash-accent);
+  box-shadow: 0 0 0 3px var(--dash-accent-soft);
+  animation: live-pulse 2.1s ease-out infinite;
+}
+.errorMessage {
+  margin: -7px 0 0;
+  padding: 9px 11px;
+  border: 1px solid var(--dash-border);
+  border-radius: 7px;
+  color: var(--dash-muted);
+  font-size: 12px;
+}
+.quietState {
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 17px;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+  background: var(--dash-panel);
+}
+.quietGlyph {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--dash-accent-soft);
+  color: var(--dash-accent);
+}
+.quietGlyph svg {
+  width: 20px;
+  height: 20px;
+}
+.quietState h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 640;
+}
+.quietState p {
+  margin: 0;
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+.installLink {
+  margin-left: auto;
+  color: var(--dash-accent);
+  font-size: 12px;
+  font-weight: 620;
+  white-space: nowrap;
+}
+.installLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.activityOverview {
+  min-height: 225px;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.78fr) minmax(0, 1.8fr);
+  align-items: stretch;
+  gap: 25px;
+  padding: 21px 22px 14px;
+  border: 1px solid var(--dash-border);
+  border-radius: 10px;
+  background: var(--dash-panel);
+}
+.visitorMetric {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding-bottom: 15px;
+}
+.metricNumber {
+  color: var(--dash-ink);
+  font-size: clamp(44px, 6vw, 66px);
+  font-weight: 650;
+  letter-spacing: -0.065em;
+  line-height: 0.95;
+}
+.visitorMetric h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 620;
+}
+.visitorMetric p {
+  max-width: 17ch;
+  margin: 0;
+  color: var(--dash-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.chartWrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chartHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chartHeading h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 630;
+}
+.chartHeading span {
+  color: var(--dash-muted);
+  font-size: 10px;
+}
+.minuteChart {
+  height: 164px;
+  min-height: 164px;
+  margin-top: 6px;
+}
+.breakdownGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+.listSection {
+  min-width: 0;
+  min-height: 192px;
+  padding: 17px 17px 12px;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+  background: var(--dash-panel);
+}
+.listHeading,
+.feedHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.listHeading h3,
+.feedHeading h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+}
+.listHeading > span,
+.feedHeading > span {
+  color: var(--dash-muted);
+  font-size: 10px;
+}
+.rankedList {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  margin: 11px 0 0;
+  list-style: none;
+}
+.rankedList li {
+  min-width: 0;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--dash-ink);
+  font-size: 11px;
+}
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowCount {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 630;
+}
+.countryLabel {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.countryFlag {
+  width: 17px;
+  flex: 0 0 17px;
+  font-size: 13px;
+  line-height: 1;
+}
+.listEmpty {
+  margin: 15px 0 0;
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+.feedSection {
+  overflow: hidden;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+  background: var(--dash-panel);
+}
+.feedHeading {
+  min-height: 50px;
+  padding: 0 17px;
+  border-bottom: 1px solid var(--dash-soft-border);
+}
+.feedList {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.feedRow {
+  min-height: 55px;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 30px 48px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 17px;
+  border-bottom: 1px solid var(--dash-soft-border);
+  transition: background-color 0.2s ease;
+}
+.feedRow:last-child {
+  border-bottom: 0;
+}
+.feedRow.newEvent {
+  animation: event-arrival 1.8s ease-out both;
+}
+.eventTypeIcon {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--dash-sidebar);
+  color: var(--dash-muted);
+}
+.eventTypeIcon svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.eventDetails {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.eventPathLine {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.eventPath {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 590;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.eventName {
+  flex: 0 0 auto;
+  color: var(--dash-accent);
+  font-size: 10px;
+}
+.eventDevice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dash-muted);
+  font-size: 10px;
+}
+.eventDevice svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.eventCountry {
+  justify-self: center;
+  font-size: 14px;
+}
+.eventTime {
+  color: var(--dash-muted);
+  font-size: 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+.feedEmpty {
+  padding: 18px 17px 20px;
+  margin: 0;
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dash-accent) 23%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@keyframes event-arrival {
+  0%,
+  55% {
+    background: var(--dash-accent-soft);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@media (max-width: 960px) {
+  .activityOverview {
+    grid-template-columns: minmax(190px, 0.75fr) minmax(0, 1.8fr);
+    gap: 16px;
+    padding-inline: 18px;
+  }
+  .breakdownGrid {
+    gap: 10px;
+  }
+  .listSection {
+    padding-inline: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .activityOverview {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    padding: 17px;
+  }
+  .visitorMetric {
+    padding-bottom: 0;
+  }
+  .visitorMetric p {
+    max-width: unset;
+  }
+  .minuteChart {
+    height: 150px;
+    min-height: 150px;
+  }
+  .breakdownGrid {
+    grid-template-columns: 1fr;
+  }
+  .listSection {
+    min-height: 0;
+    padding: 15px 16px 12px;
+  }
+  .rankedList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+  }
+}
+@media (max-width: 500px) {
+  .pageHeading h2 {
+    font-size: 22px;
+  }
+  .pageHeading {
+    align-items: flex-start;
+  }
+  .connectionStatus {
+    gap: 6px;
+    font-size: 10px;
+  }
+  .quietState {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .quietGlyph {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+  .installLink {
+    width: 100%;
+    margin: 0 0 0 44px;
+  }
+  .feedRow {
+    grid-template-columns: 25px minmax(0, 1fr) 20px 39px;
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .feedHeading {
+    padding-inline: 12px;
+  }
+  .eventPathLine {
+    display: grid;
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .liveDot,
+  .feedRow.newEvent {
+    animation: none;
+  }
+}
