@@ -1,6 +1,17 @@
-import { createDb, events, sessions, sql, visitors } from "@revtrail/db";
-import type { QueueMessage } from "./schema";
+import {
+  createDb,
+  eq,
+  events,
+  sessions,
+  sites,
+  sql,
+  subscriptions,
+  usageMonthly,
+  visitors,
+} from "@revtrail/db";
 import type { TrackerEnv, TrackerExecutionContext } from "./env";
+import type { QueueMessage } from "./schema";
+import { countMonthlyUsage, exceedsMonthlyLimit, getEventLimitForPlan, utcMonthKey } from "./usage";
 
 type BatchDb = ReturnType<typeof createDb>;
 type MessageGroup = {
@@ -56,13 +67,21 @@ function compareMessages(left: QueueMessage, right: QueueMessage): number {
   return difference || left.eventId.localeCompare(right.eventId);
 }
 
-function groupByKey(messages: QueueMessage[], keyOf: (message: QueueMessage) => string): MessageGroup[] {
+function groupByKey(
+  messages: QueueMessage[],
+  keyOf: (message: QueueMessage) => string,
+): MessageGroup[] {
   const grouped = new Map<string, MessageGroup>();
   for (const message of messages) {
     const key = keyOf(message);
     let group = grouped.get(key);
     if (!group) {
-      group = { siteId: message.site, sessionId: message.sessionId, visitorId: message.visitorId, messages: [] };
+      group = {
+        siteId: message.site,
+        sessionId: message.sessionId,
+        visitorId: message.visitorId,
+        messages: [],
+      };
       grouped.set(key, group);
     }
     group.messages.push(message);
@@ -180,7 +199,11 @@ function eventInsert(message: QueueMessage) {
   };
 }
 
-export async function writeBatch(db: BatchDb, messages: QueueMessage[]): Promise<void> {
+export async function writeBatch(
+  db: BatchDb,
+  messages: QueueMessage[],
+  now = new Date(),
+): Promise<void> {
   if (messages.length === 0) return;
 
   await db.transaction(async (transaction) => {
@@ -225,6 +248,64 @@ export async function writeBatch(db: BatchDb, messages: QueueMessage[]): Promise
           },
         });
     }
+
+    const monthlyUsage = countMonthlyUsage(freshMessages);
+    if (monthlyUsage.length > 0) {
+      await transaction
+        .insert(usageMonthly)
+        .values(monthlyUsage)
+        .onConflictDoUpdate({
+          target: [usageMonthly.siteId, usageMonthly.month],
+          set: { events: sql`${usageMonthly.events} + excluded.events` },
+        });
+    }
+
+    const affectedSiteIds = [...new Set(monthlyUsage.map(({ siteId }) => siteId))];
+    if (affectedSiteIds.length === 0) return;
+
+    const siteIdClause = sql.join(
+      affectedSiteIds.map((siteId) => sql`${sites.id} = ${siteId}`),
+      sql` or `,
+    );
+    const owners = await transaction
+      .select({ ownerId: sites.ownerId })
+      .from(sites)
+      .where(siteIdClause);
+    const ownerIds = [...new Set(owners.map(({ ownerId }) => ownerId))];
+    if (ownerIds.length === 0) return;
+
+    const month = utcMonthKey(now);
+    const monthStart = new Date(`${month}-01T00:00:00.000Z`);
+
+    // Persistently clear flags from earlier months while processing this owner's traffic.
+    const ownerClause = sql.join(
+      ownerIds.map((ownerId) => sql`${sites.ownerId} = ${ownerId}`),
+      sql` or `,
+    );
+    await transaction
+      .update(sites)
+      .set({ overLimitAt: null })
+      .where(sql`(${ownerClause}) and ${sites.overLimitAt} < ${monthStart.toISOString()}`);
+
+    for (const ownerId of ownerIds) {
+      const [usage] = await transaction
+        .select({
+          events: sql<number>`coalesce(sum(${usageMonthly.events}), 0)::bigint`,
+          plan: sql<string>`coalesce(${subscriptions.plan}, 'free')`,
+        })
+        .from(sites)
+        .leftJoin(
+          usageMonthly,
+          sql`${usageMonthly.siteId} = ${sites.id} and ${usageMonthly.month} = ${month}`,
+        )
+        .leftJoin(subscriptions, eq(subscriptions.userId, sites.ownerId))
+        .where(eq(sites.ownerId, ownerId))
+        .groupBy(subscriptions.plan);
+
+      if (usage && exceedsMonthlyLimit(Number(usage.events), getEventLimitForPlan(usage.plan))) {
+        await transaction.update(sites).set({ overLimitAt: now }).where(eq(sites.ownerId, ownerId));
+      }
+    }
   });
 }
 
@@ -235,7 +316,10 @@ export async function consumeQueue(
 ): Promise<void> {
   const db = createDb(env.HYPERDRIVE.connectionString);
   try {
-    await writeBatch(db, batch.messages.map(({ body }) => body));
+    await writeBatch(
+      db,
+      batch.messages.map(({ body }) => body),
+    );
     batch.ackAll();
   } catch (error) {
     const errorName = error instanceof Error ? error.name : "UnknownError";
