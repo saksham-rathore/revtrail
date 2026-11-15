@@ -1,0 +1,289 @@
+.keyForm {
+  display: grid;
+  gap: 17px;
+}
+
+.keyFormGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 14px;
+  max-width: 650px;
+}
+
+.siteChoices {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.siteChoices legend {
+  margin-bottom: 7px;
+  font-size: 12px;
+  font-weight: 610;
+}
+
+.radioRow,
+.siteOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--dash-ink);
+  font-size: 12px;
+}
+
+.radioRow input,
+.siteOption input {
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  accent-color: var(--dash-accent);
+}
+
+.siteOptionList {
+  display: grid;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--dash-soft-border);
+  border-radius: 8px;
+  background: var(--dash-bg);
+}
+
+.siteOption span {
+  display: grid;
+  gap: 1px;
+}
+
+.siteOption strong {
+  font-size: 12px;
+  font-weight: 590;
+}
+
+.siteOption small {
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+
+.keyList {
+  display: grid;
+}
+
+.keyRow {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.1fr) minmax(120px, 0.8fr) minmax(0, 1.6fr) auto;
+  align-items: center;
+  gap: 15px;
+  padding: 15px 0;
+  border-top: 1px solid var(--dash-soft-border);
+}
+
+.keyRow:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.keyIdentity,
+.keyDetails,
+.keySites {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.keyIdentity strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 610;
+}
+
+.keyIdentity code {
+  width: fit-content;
+  color: var(--dash-muted);
+  font:
+    11px / 1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.keyDetails span,
+.keySites span {
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+
+.keyDetails strong,
+.keySites strong {
+  font-size: 11px;
+  font-weight: 570;
+}
+
+.keyActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.revoked {
+  opacity: 0.65;
+}
+
+.revokedBadge {
+  width: fit-content;
+  padding: 2px 6px;
+  border: 1px solid var(--dash-border);
+  border-radius: 5px;
+  color: var(--dash-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.issuedKey {
+  display: grid;
+  gap: 14px;
+  padding: 15px;
+  border: 1px solid color-mix(in srgb, var(--dash-accent) 25%, var(--dash-border));
+  border-radius: 8px;
+  background: var(--dash-accent-soft);
+}
+
+.issuedHeading {
+  margin: 0;
+  color: var(--dash-accent);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.issuedKey p {
+  margin: 3px 0 0;
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+
+.keyValue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid var(--dash-border);
+  border-radius: 6px;
+  background: var(--dash-panel);
+}
+
+.keyValue code {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  color: var(--dash-ink);
+  font:
+    11px / 1.55 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.copyButton {
+  min-height: 30px;
+  flex: 0 0 auto;
+  padding: 0 9px;
+  border: 1px solid var(--dash-border);
+  border-radius: 5px;
+  background: var(--dash-panel);
+  color: var(--dash-ink);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.copyButton:hover {
+  background: var(--dash-sidebar);
+}
+
+.configGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.configBlock {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.configBlock strong {
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.configCode {
+  min-height: 112px;
+  max-height: 190px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--dash-border);
+  border-radius: 6px;
+  background: var(--dash-panel);
+  color: var(--dash-ink);
+  font:
+    10px / 1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.emptyKeys {
+  padding: 16px 0 2px;
+  margin: 0;
+  color: var(--dash-muted);
+  font-size: 12px;
+}
+
+.statusMessage {
+  min-height: 16px;
+  margin: 0;
+  color: var(--dash-accent);
+  font-size: 11px;
+}
+
+.copyError {
+  margin: -3px 0 0;
+  color: var(--dash-danger);
+  font-size: 11px;
+}
+
+.dangerButton {
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 11px;
+}
+
+@media (max-width: 700px) {
+  .keyFormGrid,
+  .configGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .keyRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 12px;
+  }
+
+  .keyIdentity,
+  .keySites,
+  .keyDetails {
+    grid-column: 1;
+  }
+
+  .keyActions {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+  }
+}
