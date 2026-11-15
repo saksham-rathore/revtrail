@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     name: "db",
-    include: ["test/**/*.test.ts"],
+    maxWorkers: 1,
+    include: ["test/**/*.test.ts", "scripts/**/*.test.ts"],
   },
 });
