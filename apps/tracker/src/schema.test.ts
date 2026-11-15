@@ -20,14 +20,27 @@ describe("trail payload schema", () => {
   });
 
   it("rejects values over the contract limits", () => {
-    expect(trailPayloadSchema.safeParse({ ...goodPayload, path: `/${"x".repeat(512)}` }).success).toBe(false);
-    expect(trailPayloadSchema.safeParse({ ...goodPayload, title: "x".repeat(201) }).success).toBe(false);
+    expect(
+      trailPayloadSchema.safeParse({ ...goodPayload, path: `/${"x".repeat(512)}` }).success,
+    ).toBe(false);
+    expect(trailPayloadSchema.safeParse({ ...goodPayload, title: "x".repeat(201) }).success).toBe(
+      false,
+    );
   });
 
   it("rejects query strings, hashes, and same-host referrers", () => {
-    expect(trailPayloadSchema.safeParse({ ...goodPayload, referrer: "https://other.com/path?secret=1" }).success).toBe(false);
-    expect(trailPayloadSchema.safeParse({ ...goodPayload, referrer: "https://other.com/path#section" }).success).toBe(false);
-    expect(trailPayloadSchema.safeParse({ ...goodPayload, referrer: "https://myapp.com/previous" }).success).toBe(false);
+    expect(
+      trailPayloadSchema.safeParse({ ...goodPayload, referrer: "https://other.com/path?secret=1" })
+        .success,
+    ).toBe(false);
+    expect(
+      trailPayloadSchema.safeParse({ ...goodPayload, referrer: "https://other.com/path#section" })
+        .success,
+    ).toBe(false);
+    expect(
+      trailPayloadSchema.safeParse({ ...goodPayload, referrer: "https://myapp.com/previous" })
+        .success,
+    ).toBe(false);
   });
 
   it("rejects an unknown event type", () => {
@@ -36,7 +49,8 @@ describe("trail payload schema", () => {
 
   it("rejects an invalid custom event name", () => {
     expect(
-      trailPayloadSchema.safeParse({ ...goodPayload, type: "custom", name: "checkout<script>" }).success,
+      trailPayloadSchema.safeParse({ ...goodPayload, type: "custom", name: "checkout<script>" })
+        .success,
     ).toBe(false);
   });
 });

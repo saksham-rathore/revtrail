@@ -23,21 +23,24 @@ const pathSchema = z
   .max(512)
   .refine((path) => path.startsWith("/") && !/[?#]/.test(path), "Path must be a pathname only");
 
-const referrerSchema = z.string().max(512).refine((referrer) => {
-  try {
-    const url = new URL(referrer);
-    return (
-      (url.protocol === "http:" || url.protocol === "https:") &&
-      !url.username &&
-      !url.password &&
-      !referrer.includes("?") &&
-      !referrer.includes("#") &&
-      referrer === `${url.origin}${url.pathname}`
-    );
-  } catch {
-    return false;
-  }
-}, "Referrer must contain an origin and pathname only");
+const referrerSchema = z
+  .string()
+  .max(512)
+  .refine((referrer) => {
+    try {
+      const url = new URL(referrer);
+      return (
+        (url.protocol === "http:" || url.protocol === "https:") &&
+        !url.username &&
+        !url.password &&
+        !referrer.includes("?") &&
+        !referrer.includes("#") &&
+        referrer === `${url.origin}${url.pathname}`
+      );
+    } catch {
+      return false;
+    }
+  }, "Referrer must contain an origin and pathname only");
 
 export const trailPayloadSchema = z
   .object({
@@ -57,7 +60,11 @@ export const trailPayloadSchema = z
     lang: z.string().max(64).optional(),
     utm: utmSchema.optional(),
     clickId: z.enum(["gclid", "fbclid", "msclkid", "ttclid", "li_fat_id"]).optional(),
-    name: z.string().max(64).regex(/^[\w .:-]+$/).optional(),
+    name: z
+      .string()
+      .max(64)
+      .regex(/^[\w .:-]+$/)
+      .optional(),
     props: propsSchema.optional(),
     durationMs: z.number().int().min(0).max(86_400_000).optional(),
     userId: z.string().max(128).optional(),
@@ -66,7 +73,11 @@ export const trailPayloadSchema = z
   .superRefine((payload, context) => {
     const invalidFor = (field: keyof typeof payload, allowedType: typeof payload.type) => {
       if (payload[field] !== undefined && payload.type !== allowedType) {
-        context.addIssue({ code: "custom", path: [field], message: `Field only applies to ${allowedType}` });
+        context.addIssue({
+          code: "custom",
+          path: [field],
+          message: `Field only applies to ${allowedType}`,
+        });
       }
     };
 
@@ -85,7 +96,11 @@ export const trailPayloadSchema = z
     if (payload.referrer) {
       try {
         if (new URL(payload.referrer).hostname.toLowerCase() === payload.hostname) {
-          context.addIssue({ code: "custom", path: ["referrer"], message: "Same-host referrers are omitted" });
+          context.addIssue({
+            code: "custom",
+            path: ["referrer"],
+            message: "Same-host referrers are omitted",
+          });
         }
       } catch {
         // The field-level schema already reports malformed referrer URLs.
