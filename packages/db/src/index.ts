@@ -2,8 +2,8 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
 
+export { desc, eq, sql } from "drizzle-orm";
 export * from "./schema";
-export { eq, sql } from "drizzle-orm";
 export { schema };
 
 // In production, callers will pass the connection string from their Cloudflare Hyperdrive binding.

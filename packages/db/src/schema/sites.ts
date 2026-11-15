@@ -13,6 +13,8 @@ export const sites = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     domain: text("domain").notNull(),
+    timezone: text("timezone").notNull().default("UTC"),
+    overLimitAt: timestamp("over_limit_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -21,3 +23,6 @@ export const sites = pgTable(
     check("sites_domain_lowercase_check", sql`${table.domain} = lower(${table.domain})`),
   ],
 );
+
+export type Site = typeof sites.$inferSelect;
+export type NewSite = typeof sites.$inferInsert;
