@@ -26,6 +26,16 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/node_modules", "!**/.next", "!**/.open-next", "!**/drizzle/meta"]
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/.next",
+      "!**/.open-next",
+      "!**/.wrangler",
+      "!**/dist",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!**/drizzle/meta"
+    ]
   }
 }

@@ -10,14 +10,21 @@
   ],
   "scripts": {
     "dev": "bun run --parallel --filter web --filter tracker dev",
+    "dev:seed": "cd packages/db && bun --env-file=../../.env scripts/seed-dev.ts",
+    "demo:seed": "cd packages/db && bun --env-file=../../.env scripts/seed-demo.ts",
+    "dev:tracker": "bun --env-file=.env apps/tracker/dev/run-tracker.ts",
+    "dev:page": "bun --env-file=.env apps/tracker/dev/page-server.ts",
     "build": "bun run --filter web build && bun run --filter tracker build",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "vitest run",
+    "test:e2e": "bun run --filter @revtrail/trail build && bunx playwright test",
     "lint": "biome check .",
     "format": "biome format --write ."
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
+    "@electric-sql/pglite": "^0.5.16",
+    "@playwright/test": "^1.65.1",
     "happy-dom": "^20.8.4",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
