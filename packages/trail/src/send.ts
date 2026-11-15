@@ -14,7 +14,7 @@ export function sendPayload(endpoint: string, payload: TrailPayload): void {
       body,
       keepalive: true,
       headers: { "Content-Type": "text/plain" },
-    }).catch(() => undefined);
+    }).catch(() => {});
   } catch {
     // Network failures must remain invisible to the host page.
   }

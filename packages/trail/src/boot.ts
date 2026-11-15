@@ -10,10 +10,19 @@ import type { PageContext } from "./types";
 export function initTrail(script: HTMLScriptElement | null): void {
   try {
     const config = readConfig(script);
-    if (!config || shouldSkip(config.allowLocalhost, window.location.hostname, window.location.protocol, window.navigator.webdriver === true, false)) return;
+    if (
+      !config ||
+      shouldSkip(
+        config.allowLocalhost,
+        location.hostname,
+        location.protocol,
+        navigator.webdriver === true,
+      )
+    )
+      return;
     let storage: Storage | null = null;
     try {
-      storage = window.localStorage;
+      storage = localStorage;
       if (storage.getItem("trail_ignore") === "1") return;
     } catch {
       storage = null;
@@ -22,8 +31,9 @@ export function initTrail(script: HTMLScriptElement | null): void {
     const ids = createIds(storage);
     let current: PageContext = readPageContext();
     const pageview = (context: PageContext) => {
+      const extras = readPageExtras(ids.sessionId);
       const payload = basePayload(config.site, "pageview", context, ids);
-      Object.assign(payload, readPageExtras());
+      Object.assign(payload, extras);
       sendPayload(config.endpoint, payload);
     };
     const engagement = createEngagement((durationMs) => {

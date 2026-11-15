@@ -8,8 +8,14 @@ describe("trail entry point", () => {
     localStorage.clear();
     history.replaceState({}, "", "/start?utm_source=mail&token=private&gclid=secret#fragment");
     document.title = "Start page";
-    Object.defineProperty(document, "referrer", { configurable: true, value: `${location.origin}/from?x=1` });
-    Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: vi.fn(() => true) });
+    Object.defineProperty(document, "referrer", {
+      configurable: true,
+      value: `${location.origin}/from?x=1`,
+    });
+    Object.defineProperty(navigator, "sendBeacon", {
+      configurable: true,
+      value: vi.fn(() => true),
+    });
   });
 
   it("sends safe pageviews, follows path changes, and filters bad custom props", () => {
@@ -20,7 +26,8 @@ describe("trail entry point", () => {
     script.setAttribute("data-allow-localhost", "");
     initTrail(script);
 
-    const payloads = () => beacon.mock.calls.map(([, body]) => JSON.parse(body as string) as TrailPayload);
+    const payloads = () =>
+      beacon.mock.calls.map(([, body]) => JSON.parse(body as string) as TrailPayload);
     const initial = payloads()[0]!;
     expect(initial).toMatchObject({
       site: "site_123",
@@ -43,7 +50,11 @@ describe("trail entry point", () => {
       long: "x".repeat(250),
     });
     const custom = payloads()[1]!;
-    expect(custom).toMatchObject({ type: "custom", name: "signup", props: { okay: "trimmed", long: "x".repeat(200) } });
+    expect(custom).toMatchObject({
+      type: "custom",
+      name: "signup",
+      props: { okay: "trimmed", long: "x".repeat(200) },
+    });
     expect(custom.props).not.toHaveProperty("invalid");
 
     history.pushState({}, "", "/start#another-fragment");

@@ -6,7 +6,9 @@ describe("blocked local storage", () => {
   it("uses in-memory identifiers and still sends a pageview", () => {
     Object.defineProperty(window, "localStorage", {
       configurable: true,
-      get() { throw new Error("private mode"); },
+      get() {
+        throw new Error("private mode");
+      },
     });
     const beacon = vi.fn((_url: string, _body: string) => true);
     Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: beacon });

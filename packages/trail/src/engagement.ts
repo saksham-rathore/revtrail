@@ -10,15 +10,12 @@ export function createEngagement(onLeave: (durationMs: number) => void) {
   const resume = () => {
     if (!sent && started === null && visible()) started = now();
   };
-  const pause = () => {
-    if (started !== null) {
-      elapsed += Math.max(0, now() - started);
-      started = null;
-    }
-  };
   const leave = () => {
     try {
-      pause();
+      if (started !== null) {
+        elapsed += Math.max(0, now() - started);
+        started = null;
+      }
       if (sent) return;
       sent = true;
       const duration = Math.min(MAX_DURATION, Math.floor(elapsed));
