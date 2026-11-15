@@ -10,32 +10,24 @@ type TrailMethods = {
 type QueueStub = ((...args: unknown[]) => void) & { q?: IArguments[] };
 type TrailApi = QueueStub & TrailMethods;
 
-function eventName(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const name = value.trim().slice(0, 64);
-  return name && /^[\w .:-]+$/.test(name) ? name : null;
-}
-
 function eventProps(value: unknown): Record<string, string | number | boolean> | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const clean: Record<string, string | number | boolean> = Object.create(null);
   let count = 0;
   try {
     for (const key of Object.keys(value)) {
-      if (count >= 20) break;
       const safeKey = key.trim();
       if (!safeKey || safeKey.length > 64) continue;
-      let item: unknown;
       try {
-        item = (value as Record<string, unknown>)[key];
+        const item = (value as Record<string, unknown>)[key];
+        if (typeof item === "string") clean[safeKey] = item.trim().slice(0, 200);
+        else if (typeof item === "boolean" || (typeof item === "number" && isFinite(item)))
+          clean[safeKey] = item;
+        else continue;
       } catch {
         continue;
       }
-      if (typeof item === "string") clean[safeKey] = item.trim().slice(0, 200);
-      else if (typeof item === "boolean") clean[safeKey] = item;
-      else if (typeof item === "number" && isFinite(item)) clean[safeKey] = item;
-      else continue;
-      count++;
+      if (count++ > 18) break; // twentieth accepted property
     }
   } catch {
     // Proxies and unusual objects can fail while listing properties.
@@ -54,11 +46,12 @@ export function installApi(
     const target = window as Window & { trail?: TrailApi | { q?: IArguments[] } | QueueStub };
     const previous = target.trail;
     const queue = previous && Array.isArray(previous.q) ? previous.q : [];
-    const trail = function (command: unknown, name?: unknown, props?: unknown): void {
+    const trail = ((command: unknown, name?: unknown, props?: unknown): void => {
       try {
         if (command === "track") {
-          const validName = eventName(name);
-          if (!validName) return;
+          if (typeof name !== "string") return;
+          const validName = name.trim().slice(0, 64);
+          if (!validName || !/^[\w .:-]+$/.test(validName)) return;
           const payload = basePayload(site, "custom", context(), ids);
           payload.name = validName;
           const safeProps = eventProps(props);
@@ -75,24 +68,12 @@ export function installApi(
       } catch {
         // Public calls are isolated from both host objects and user data.
       }
-    } as TrailApi;
+    }) as TrailApi;
     trail.track = (name, props) => trail("track", name, props);
     trail.identify = (userId) => trail("identify", userId);
-    trail.visitorId = () => {
-      try {
-        return ids.visitorId();
-      } catch {
-        return "";
-      }
-    };
+    trail.visitorId = ids.visitorId;
     target.trail = trail;
-    for (const args of queue) {
-      try {
-        trail(args[0], args[1], args[2]);
-      } catch {
-        // One invalid queued call must not discard later calls.
-      }
-    }
+    for (const args of queue) trail(args[0], args[1], args[2]);
   } catch {
     // An unavailable window API should not stop page execution.
   }
