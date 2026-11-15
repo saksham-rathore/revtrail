@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { AuthPage } from "@/components/auth-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,7 +67,10 @@ export function ResetPasswordForm({ token, invalidToken = false }: ResetPassword
 
   if (!token || invalidToken) {
     return (
-      <AuthPage title="Reset link expired" description="Request a new reset link to choose a password.">
+      <AuthPage
+        title="Reset link expired"
+        description="Request a new reset link to choose a password."
+      >
         <div className="space-y-4">
           <p className="text-sm text-red-700" role="alert">
             {error}
@@ -81,7 +84,10 @@ export function ResetPasswordForm({ token, invalidToken = false }: ResetPassword
   }
 
   return (
-    <AuthPage title="Choose a new password" description="Use at least 8 characters for your new password.">
+    <AuthPage
+      title="Choose a new password"
+      description="Use at least 8 characters for your new password."
+    >
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2">
           <Label htmlFor="password">New password</Label>

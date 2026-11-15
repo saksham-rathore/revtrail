@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  env: { RESEND_API_KEY: undefined as string | undefined, EMAIL_FROM: undefined as string | undefined },
+  env: {
+    RESEND_API_KEY: undefined as string | undefined,
+    EMAIL_FROM: undefined as string | undefined,
+  },
   resendSend: vi.fn(),
 }));
 
@@ -34,7 +37,7 @@ describe("sendEmail", () => {
     await sendEmail({
       to: "person@example.com",
       subject: "Verify your email",
-      html: "<a href=\"https://example.test/verify?token=abc\">Verify</a>",
+      html: '<a href="https://example.test/verify?token=abc">Verify</a>',
       text: "Verify your email: https://example.test/verify?token=abc",
     });
 

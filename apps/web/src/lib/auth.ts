@@ -3,9 +3,12 @@ import { createDb, schema } from "@revtrail/db";
 import { betterAuth } from "better-auth";
 import { sendEmail } from "@/lib/email";
 import { getEnv } from "@/lib/env";
+import { createSecondaryStorage, getRedis } from "@/lib/redis";
 
 const env = getEnv();
 const db = createDb(env.DATABASE_URL);
+const redis = getRedis();
+const secondaryStorage = redis ? createSecondaryStorage(redis) : undefined;
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -19,6 +22,15 @@ export const auth = betterAuth({
       verification: schema.verification,
     },
   }),
+  ...(secondaryStorage ? { secondaryStorage } : {}),
+  session: {
+    storeSessionInDatabase: true,
+  },
+  user: {
+    deleteUser: {
+      enabled: true,
+    },
+  },
   socialProviders: {
     github: {
       clientId: env.GITHUB_CLIENT_ID,
@@ -62,6 +74,7 @@ export const auth = betterAuth({
     enabled: true,
     window: 60,
     max: 100,
+    storage: secondaryStorage ? "secondary-storage" : "memory",
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60, max: 5 },
@@ -72,8 +85,14 @@ export const auth = betterAuth({
   },
   advanced: {
     ipAddress: {
-      // Analytics and auth sessions do not need to retain client IP addresses.
-      disableIpTracking: true,
+      ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"],
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => ({ data: { ...session, ipAddress: null } }),
+      },
     },
   },
 });

@@ -24,4 +24,46 @@ describe("getEnv", () => {
       "BETTER_AUTH_SECRET must be set to a real, non-placeholder secret at runtime.",
     );
   });
+
+  it("requires Upstash Redis credentials in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PHASE", "");
+    vi.stubEnv("DATABASE_URL", "postgres://dbuser:dbpass@localhost:5432/revtrail");
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-real-production-secret-with-more-than-32-chars");
+    vi.stubEnv("BETTER_AUTH_URL", "https://auth.revtrail.test");
+    vi.stubEnv("GITHUB_CLIENT_ID", "github-client-id");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "github-client-secret");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-client-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-client-secret");
+    vi.stubEnv("EMAIL_FROM", "Revtrail <hello@revtrail.test>");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+    vi.stubEnv("NEXT_PUBLIC_TRACKER_URL", "https://tracker.revtrail.test");
+
+    const { getEnv } = await import("./env");
+
+    expect(() => getEnv()).toThrow(
+      "UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production.",
+    );
+  });
+
+  it("requires the tracker URL in production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PHASE", "");
+    vi.stubEnv("DATABASE_URL", "postgres://dbuser:dbpass@localhost:5432/revtrail");
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-real-production-secret-with-more-than-32-chars");
+    vi.stubEnv("BETTER_AUTH_URL", "https://auth.revtrail.test");
+    vi.stubEnv("GITHUB_CLIENT_ID", "github-client-id");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "github-client-secret");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-client-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-client-secret");
+    vi.stubEnv("EMAIL_FROM", "Revtrail <hello@revtrail.test>");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.revtrail.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "upstash-production-token");
+    vi.stubEnv("NEXT_PUBLIC_TRACKER_URL", "");
+
+    const { getEnv } = await import("./env");
+
+    expect(() => getEnv()).toThrow("NEXT_PUBLIC_TRACKER_URL is required in production.");
+  });
 });
