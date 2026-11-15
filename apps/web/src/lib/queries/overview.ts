@@ -1,0 +1,597 @@
+import { sql } from "@revtrail/db";
+import { events, sessions } from "@revtrail/db/schema";
+import type { SQL } from "drizzle-orm";
+import type { DateRange } from "@/lib/date-range";
+import { buildChannelCaseSql, buildNormalizedHostSql, friendlySourceName } from "@/lib/sources";
+
+export type OverviewMetric = "visitors" | "pageviews" | "sessions" | "bounceRate" | "avgDuration";
+export type OverviewSessionPanel =
+  | "entryPages"
+  | "exitPages"
+  | "channels"
+  | "referrers"
+  | "campaigns"
+  | "countries"
+  | "regions"
+  | "cities"
+  | "devices"
+  | "browsers"
+  | "operatingSystems";
+
+export type OverviewKpi = { current: number; previous: number };
+export type OverviewKpis = {
+  visitors: OverviewKpi;
+  pageviews: OverviewKpi;
+  sessions: OverviewKpi;
+  bounceRate: { current: number | null; previous: number | null };
+  avgDuration: { current: number | null; previous: number | null };
+};
+
+export type OverviewSeriesPoint = {
+  label: string;
+  visitors: number;
+  previousVisitors: number;
+  pageviews: number;
+  previousPageviews: number;
+  sessions: number;
+  previousSessions: number;
+  bounceRate: number;
+  previousBounceRate: number;
+  avgDuration: number;
+  previousAvgDuration: number;
+};
+
+export type OverviewPanelItem = {
+  key: string;
+  label: string;
+  count: number;
+  share: number;
+  visitors: number;
+};
+
+export type OverviewEventItem = OverviewPanelItem & {
+  conversionRate: number;
+};
+
+export type OverviewPanels = Record<OverviewSessionPanel, OverviewPanelItem[]> & {
+  pages: OverviewPanelItem[];
+};
+
+export type OverviewData = {
+  kpis: OverviewKpis;
+  series: OverviewSeriesPoint[];
+  panels: OverviewPanels;
+  events: OverviewEventItem[];
+  hasData: boolean;
+};
+
+export type OverviewDatabase = {
+  execute(query: SQL): PromiseLike<unknown>;
+};
+
+type RawKpis = {
+  current_visitors: number | string;
+  previous_visitors: number | string;
+  current_sessions: number | string;
+  previous_sessions: number | string;
+  current_bounces: number | string;
+  previous_bounces: number | string;
+  current_avg_duration: number | string | null;
+  previous_avg_duration: number | string | null;
+  current_pageviews: number | string;
+  previous_pageviews: number | string;
+};
+
+type RawSeries = {
+  label: string;
+  current_visitors: number | string;
+  previous_visitors: number | string;
+  current_pageviews: number | string;
+  previous_pageviews: number | string;
+  current_sessions: number | string;
+  previous_sessions: number | string;
+  current_bounces: number | string;
+  previous_bounces: number | string;
+  current_avg_duration: number | string | null;
+  previous_avg_duration: number | string | null;
+};
+
+type RawPanel = {
+  category: string;
+  dimension: string;
+  item_count: number | string;
+  visitors: number | string;
+  total_count: number | string;
+};
+
+const SESSION_PANEL_KEYS: OverviewSessionPanel[] = [
+  "entryPages",
+  "exitPages",
+  "channels",
+  "referrers",
+  "campaigns",
+  "countries",
+  "regions",
+  "cities",
+  "devices",
+  "browsers",
+  "operatingSystems",
+];
+
+const SESSION_CATEGORY_KEYS: Record<string, OverviewSessionPanel> = {
+  entry_pages: "entryPages",
+  exit_pages: "exitPages",
+  channels: "channels",
+  referrers: "referrers",
+  campaigns: "campaigns",
+  countries: "countries",
+  regions: "regions",
+  cities: "cities",
+  devices: "devices",
+  browsers: "browsers",
+  operating_systems: "operatingSystems",
+};
+
+const QUERY_COUNT = 4;
+
+export async function getOverviewData(
+  db: OverviewDatabase,
+  siteId: string,
+  range: DateRange,
+  timezone: string,
+): Promise<OverviewData> {
+  const [kpis, series, sessionRows, eventRows] = await Promise.all([
+    getOverviewKpis(db, siteId, range),
+    getOverviewSeries(db, siteId, range, timezone),
+    getOverviewSessionPanels(db, siteId, range),
+    getOverviewEventPanels(db, siteId, range),
+  ]);
+
+  const panels = createEmptyPanels();
+  const eventItems: OverviewEventItem[] = [];
+  for (const row of sessionRows) {
+    const category = SESSION_CATEGORY_KEYS[row.category];
+    if (!category) continue;
+    const count = Number(row.item_count);
+    const visitors = Number(row.visitors);
+    const total = Number(row.total_count);
+    const rawLabel = row.dimension;
+    const label =
+      category === "referrers"
+        ? rawLabel === "Direct"
+          ? "Direct"
+          : friendlySourceName(rawLabel)
+        : rawLabel;
+
+    panels[category].push({
+      key: rawLabel,
+      label,
+      count,
+      share: total > 0 ? count / total : 0,
+      visitors,
+    });
+  }
+
+  for (const row of eventRows) {
+    const count = Number(row.item_count);
+    const visitors = Number(row.visitors);
+    const total = Number(row.total_count);
+    const item: OverviewPanelItem = {
+      key: row.dimension,
+      label: row.dimension,
+      count,
+      share: total > 0 ? count / total : 0,
+      visitors,
+    };
+
+    if (row.category === "pages") panels.pages.push(item);
+    if (row.category === "custom_events") {
+      eventItems.push({
+        ...item,
+        conversionRate: kpis.visitors.current > 0 ? (visitors / kpis.visitors.current) * 100 : 0,
+      });
+    }
+  }
+
+  const hasData = kpis.sessions.current > 0 || kpis.pageviews.current > 0 || eventItems.length > 0;
+
+  return {
+    kpis,
+    series,
+    panels,
+    events: eventItems,
+    hasData,
+  };
+}
+
+export const OVERVIEW_QUERY_COUNT = QUERY_COUNT;
+
+export async function getOverviewKpis(
+  db: OverviewDatabase,
+  siteId: string,
+  range: DateRange,
+): Promise<OverviewKpis> {
+  const from = range.from.toISOString();
+  const to = range.to.toISOString();
+  const prevFrom = range.prevFrom.toISOString();
+  const prevTo = range.prevTo.toISOString();
+  const records = (await db.execute(sql`
+    WITH session_totals AS (
+      SELECT
+        COUNT(DISTINCT visitor_id) FILTER (
+          WHERE started_at >= ${from} AND started_at < ${to}
+        )::int AS current_visitors,
+        COUNT(DISTINCT visitor_id) FILTER (
+          WHERE started_at >= ${prevFrom} AND started_at < ${prevTo}
+        )::int AS previous_visitors,
+        COUNT(*) FILTER (
+          WHERE started_at >= ${from} AND started_at < ${to}
+        )::int AS current_sessions,
+        COUNT(*) FILTER (
+          WHERE started_at >= ${prevFrom} AND started_at < ${prevTo}
+        )::int AS previous_sessions,
+        COUNT(*) FILTER (
+          WHERE started_at >= ${from} AND started_at < ${to} AND pageviews <= 1
+        )::int AS current_bounces,
+        COUNT(*) FILTER (
+          WHERE started_at >= ${prevFrom} AND started_at < ${prevTo} AND pageviews <= 1
+        )::int AS previous_bounces,
+        AVG(EXTRACT(EPOCH FROM (last_seen - started_at)) * 1000) FILTER (
+          WHERE started_at >= ${from} AND started_at < ${to} AND pageviews > 1
+        )::float8 AS current_avg_duration,
+        AVG(EXTRACT(EPOCH FROM (last_seen - started_at)) * 1000) FILTER (
+          WHERE started_at >= ${prevFrom} AND started_at < ${prevTo} AND pageviews > 1
+        )::float8 AS previous_avg_duration
+      FROM ${sessions}
+      WHERE site_id = ${siteId}
+        AND started_at >= ${prevFrom}
+        AND started_at < ${to}
+    ),
+    pageview_totals AS (
+      SELECT
+        COUNT(*) FILTER (WHERE ts >= ${from} AND ts < ${to})::int AS current_pageviews,
+        COUNT(*) FILTER (WHERE ts >= ${prevFrom} AND ts < ${prevTo})::int AS previous_pageviews
+      FROM ${events}
+      WHERE site_id = ${siteId}
+        AND type = 'pageview'
+        AND ts >= ${prevFrom}
+        AND ts < ${to}
+    )
+    SELECT * FROM session_totals CROSS JOIN pageview_totals
+  `)) as unknown as RawKpis[];
+  const row = records[0];
+
+  const currentSessions = Number(row?.current_sessions ?? 0);
+  const previousSessions = Number(row?.previous_sessions ?? 0);
+  const currentBounces = Number(row?.current_bounces ?? 0);
+  const previousBounces = Number(row?.previous_bounces ?? 0);
+
+  return {
+    visitors: {
+      current: Number(row?.current_visitors ?? 0),
+      previous: Number(row?.previous_visitors ?? 0),
+    },
+    pageviews: {
+      current: Number(row?.current_pageviews ?? 0),
+      previous: Number(row?.previous_pageviews ?? 0),
+    },
+    sessions: {
+      current: currentSessions,
+      previous: previousSessions,
+    },
+    bounceRate: {
+      current: currentSessions > 0 ? currentBounces / currentSessions : null,
+      previous: previousSessions > 0 ? previousBounces / previousSessions : null,
+    },
+    avgDuration: {
+      current: row?.current_avg_duration == null ? null : Number(row.current_avg_duration),
+      previous: row?.previous_avg_duration == null ? null : Number(row.previous_avg_duration),
+    },
+  };
+}
+
+export async function getOverviewSeries(
+  db: OverviewDatabase,
+  siteId: string,
+  range: DateRange,
+  timezone: string,
+): Promise<OverviewSeriesPoint[]> {
+  const from = range.from.toISOString();
+  const to = range.to.toISOString();
+  const prevFrom = range.prevFrom.toISOString();
+  const prevTo = range.prevTo.toISOString();
+  const unit = range.bucket;
+  const step = unit === "hour" ? "interval '1 hour'" : "interval '1 day'";
+  const stepSeconds = unit === "hour" ? 3600 : 86400;
+  const labelFormat = unit === "hour" ? "HH24:00" : "Mon DD";
+
+  const rows = (await db.execute(sql`
+    WITH chart_buckets AS (
+      SELECT
+        bucket,
+        (ROW_NUMBER() OVER (ORDER BY bucket) - 1)::int AS bucket_index,
+        to_char(bucket, ${labelFormat}) AS label
+      FROM generate_series(
+        date_trunc(${unit}, ${from}::timestamptz AT TIME ZONE ${timezone}),
+        date_trunc(${unit}, (${to}::timestamptz - interval '1 millisecond') AT TIME ZONE ${timezone}),
+        ${sql.raw(step)}
+      ) AS bucket
+    ),
+    scoped_sessions AS (
+      SELECT
+        started_at,
+        last_seen,
+        pageviews,
+        visitor_id,
+        CASE WHEN started_at >= ${from} THEN 'current' ELSE 'previous' END AS period,
+        CASE
+          WHEN started_at >= ${from} THEN ${from}::timestamptz
+          ELSE ${prevFrom}::timestamptz
+        END AS period_start
+      FROM ${sessions}
+      WHERE site_id = ${siteId}
+        AND (
+          (started_at >= ${from} AND started_at < ${to})
+          OR (started_at >= ${prevFrom} AND started_at < ${prevTo})
+        )
+    ),
+    bucketed_sessions AS (
+      SELECT
+        period,
+        FLOOR(EXTRACT(EPOCH FROM (
+          date_trunc(${unit}, started_at AT TIME ZONE ${timezone})
+          - date_trunc(${unit}, period_start AT TIME ZONE ${timezone})
+        )) / ${stepSeconds})::int AS bucket_index,
+        visitor_id,
+        pageviews,
+        last_seen,
+        started_at
+      FROM scoped_sessions
+    ),
+    session_metrics AS (
+      SELECT
+        period,
+        bucket_index,
+        COUNT(DISTINCT visitor_id)::int AS visitors,
+        COUNT(*)::int AS sessions,
+        COUNT(*) FILTER (WHERE pageviews <= 1)::int AS bounces,
+        AVG(EXTRACT(EPOCH FROM (last_seen - started_at)) * 1000)
+          FILTER (WHERE pageviews > 1)::float8 AS avg_duration
+      FROM bucketed_sessions
+      GROUP BY period, bucket_index
+    ),
+    scoped_pageviews AS (
+      SELECT
+        ts,
+        CASE WHEN ts >= ${from} THEN 'current' ELSE 'previous' END AS period,
+        CASE
+          WHEN ts >= ${from} THEN ${from}::timestamptz
+          ELSE ${prevFrom}::timestamptz
+        END AS period_start
+      FROM ${events}
+      WHERE site_id = ${siteId}
+        AND type = 'pageview'
+        AND (
+          (ts >= ${from} AND ts < ${to})
+          OR (ts >= ${prevFrom} AND ts < ${prevTo})
+        )
+    ),
+    bucketed_pageviews AS (
+      SELECT
+        period,
+        FLOOR(EXTRACT(EPOCH FROM (
+          date_trunc(${unit}, ts AT TIME ZONE ${timezone})
+          - date_trunc(${unit}, period_start AT TIME ZONE ${timezone})
+        )) / ${stepSeconds})::int AS bucket_index
+      FROM scoped_pageviews
+    ),
+    pageview_metrics AS (
+      SELECT period, bucket_index, COUNT(*)::int AS pageviews
+      FROM bucketed_pageviews
+      GROUP BY period, bucket_index
+    )
+    SELECT
+      chart_buckets.label,
+      COALESCE(MAX(session_metrics.visitors) FILTER (WHERE session_metrics.period = 'current'), 0)::int AS current_visitors,
+      COALESCE(MAX(session_metrics.visitors) FILTER (WHERE session_metrics.period = 'previous'), 0)::int AS previous_visitors,
+      COALESCE(MAX(pageview_metrics.pageviews) FILTER (WHERE pageview_metrics.period = 'current'), 0)::int AS current_pageviews,
+      COALESCE(MAX(pageview_metrics.pageviews) FILTER (WHERE pageview_metrics.period = 'previous'), 0)::int AS previous_pageviews,
+      COALESCE(MAX(session_metrics.sessions) FILTER (WHERE session_metrics.period = 'current'), 0)::int AS current_sessions,
+      COALESCE(MAX(session_metrics.sessions) FILTER (WHERE session_metrics.period = 'previous'), 0)::int AS previous_sessions,
+      COALESCE(MAX(session_metrics.bounces) FILTER (WHERE session_metrics.period = 'current'), 0)::int AS current_bounces,
+      COALESCE(MAX(session_metrics.bounces) FILTER (WHERE session_metrics.period = 'previous'), 0)::int AS previous_bounces,
+      MAX(session_metrics.avg_duration) FILTER (WHERE session_metrics.period = 'current') AS current_avg_duration,
+      MAX(session_metrics.avg_duration) FILTER (WHERE session_metrics.period = 'previous') AS previous_avg_duration
+    FROM chart_buckets
+    LEFT JOIN session_metrics ON session_metrics.bucket_index = chart_buckets.bucket_index
+    LEFT JOIN pageview_metrics ON pageview_metrics.bucket_index = chart_buckets.bucket_index
+    GROUP BY chart_buckets.bucket_index, chart_buckets.bucket, chart_buckets.label
+    ORDER BY chart_buckets.bucket_index
+  `)) as unknown as RawSeries[];
+
+  return rows.map((row) => {
+    const currentSessions = Number(row.current_sessions);
+    const previousSessions = Number(row.previous_sessions);
+    const currentBounces = Number(row.current_bounces);
+    const previousBounces = Number(row.previous_bounces);
+
+    return {
+      label: row.label,
+      visitors: Number(row.current_visitors),
+      previousVisitors: Number(row.previous_visitors),
+      pageviews: Number(row.current_pageviews),
+      previousPageviews: Number(row.previous_pageviews),
+      sessions: currentSessions,
+      previousSessions,
+      bounceRate: currentSessions > 0 ? currentBounces / currentSessions : 0,
+      previousBounceRate: previousSessions > 0 ? previousBounces / previousSessions : 0,
+      avgDuration: row.current_avg_duration == null ? 0 : Number(row.current_avg_duration),
+      previousAvgDuration:
+        row.previous_avg_duration == null ? 0 : Number(row.previous_avg_duration),
+    };
+  });
+}
+
+async function getOverviewSessionPanels(
+  db: OverviewDatabase,
+  siteId: string,
+  range: DateRange,
+): Promise<RawPanel[]> {
+  const from = range.from.toISOString();
+  const to = range.to.toISOString();
+  return db.execute(sql`
+    WITH scoped_sessions AS (
+      SELECT
+        visitor_id,
+        entry_path,
+        exit_path,
+        referrer_host,
+        utm_source,
+        utm_medium,
+        utm_campaign,
+        utm_term,
+        utm_content,
+        click_id,
+        country,
+        region,
+        city,
+        device,
+        browser,
+        os
+      FROM ${sessions}
+      WHERE site_id = ${siteId}
+        AND started_at >= ${from}
+        AND started_at < ${to}
+    ),
+    dimensions AS (
+      SELECT 'entry_pages'::text AS category, entry_path AS dimension, COUNT(*)::int AS item_count, COUNT(DISTINCT visitor_id)::int AS visitors
+      FROM scoped_sessions
+      GROUP BY entry_path
+
+      UNION ALL
+      SELECT 'exit_pages', exit_path, COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      WHERE exit_path IS NOT NULL AND BTRIM(exit_path) <> ''
+      GROUP BY exit_path
+
+      UNION ALL
+      SELECT 'channels', ${sql.raw(buildChannelCaseSql())}, COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'referrers', COALESCE(NULLIF(${sql.raw(buildNormalizedHostSql())}, ''), 'Direct'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'campaigns', COALESCE(NULLIF(BTRIM(utm_campaign), ''), 'Not set'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'countries', COALESCE(NULLIF(BTRIM(country), ''), 'ZZ'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'regions', COALESCE(NULLIF(BTRIM(region), ''), 'Unknown'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'cities', COALESCE(NULLIF(BTRIM(city), ''), 'Unknown'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'devices', COALESCE(NULLIF(BTRIM(device), ''), 'Unknown'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'browsers', COALESCE(NULLIF(BTRIM(browser), ''), 'Unknown'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+
+      UNION ALL
+      SELECT 'operating_systems', COALESCE(NULLIF(BTRIM(os), ''), 'Unknown'), COUNT(*)::int, COUNT(DISTINCT visitor_id)::int
+      FROM scoped_sessions
+      GROUP BY 2
+    ),
+    ranked AS (
+      SELECT
+        category,
+        dimension,
+        item_count,
+        visitors,
+        SUM(item_count) OVER (PARTITION BY category)::int AS total_count,
+        ROW_NUMBER() OVER (PARTITION BY category ORDER BY item_count DESC, dimension ASC)::int AS rank
+      FROM dimensions
+    )
+    SELECT category, dimension, item_count, visitors, total_count
+    FROM ranked
+    WHERE rank <= 10
+    ORDER BY category, rank
+  `) as PromiseLike<RawPanel[]>;
+}
+
+async function getOverviewEventPanels(
+  db: OverviewDatabase,
+  siteId: string,
+  range: DateRange,
+): Promise<RawPanel[]> {
+  const from = range.from.toISOString();
+  const to = range.to.toISOString();
+  return db.execute(sql`
+    WITH dimensions AS (
+      SELECT
+        'pages'::text AS category,
+        path AS dimension,
+        COUNT(*)::int AS item_count,
+        COUNT(DISTINCT visitor_id)::int AS visitors
+      FROM ${events}
+      WHERE site_id = ${siteId}
+        AND type = 'pageview'
+        AND ts >= ${from}
+        AND ts < ${to}
+      GROUP BY path
+
+      UNION ALL
+      SELECT
+        'custom_events',
+        name,
+        COUNT(*)::int,
+        COUNT(DISTINCT visitor_id)::int
+      FROM ${events}
+      WHERE site_id = ${siteId}
+        AND type = 'custom'
+        AND name IS NOT NULL
+        AND ts >= ${from}
+        AND ts < ${to}
+      GROUP BY name
+    ),
+    ranked AS (
+      SELECT
+        category,
+        dimension,
+        item_count,
+        visitors,
+        SUM(item_count) OVER (PARTITION BY category)::int AS total_count,
+        ROW_NUMBER() OVER (PARTITION BY category ORDER BY item_count DESC, dimension ASC)::int AS rank
+      FROM dimensions
+    )
+    SELECT category, dimension, item_count, visitors, total_count
+    FROM ranked
+    WHERE (category = 'pages' AND rank <= 10)
+      OR (category = 'custom_events' AND rank <= 5)
+    ORDER BY category, rank
+  `) as PromiseLike<RawPanel[]>;
+}
+
+function createEmptyPanels(): OverviewPanels {
+  return Object.fromEntries([
+    ...SESSION_PANEL_KEYS.map((key) => [key, []]),
+    ["pages", []],
+  ]) as OverviewPanels;
+}
