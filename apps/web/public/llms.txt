@@ -1,0 +1,54 @@
+# Revtrail
+
+> Privacy-friendly website analytics with browser tracking, server events, revenue attribution, dashboards, and a scoped MCP server.
+
+## Browser tracking
+
+Install the deferred tracker script with the tracker URL and site ID from the dashboard:
+
+```html
+<script defer src="https://YOUR_TRACKER_HOST/trail.js" data-site="YOUR_SITE_ID"></script>
+```
+
+The browser tracker records pageviews, engagement time, custom events, identify events, referrer and UTM attribution, supported ad click ID types, and country/region/city plus device/browser/OS context. It stores an anonymous visitor ID in localStorage, sends no cookies, removes query strings and hashes from page paths, and does not store IP addresses. A site over its event allowance for the current UTC month receives accepted `202` responses while browser events are dropped; a previous-month limit flag is ignored.
+
+Browser methods are `trail.track(name, props?)`, `trail.identify(userId)`, and `trail.visitorId()`.
+
+## Revenue attribution
+
+Connect Dodo Payments in a site's Settings → Payments panel. Add its displayed `/api/webhooks/dodo/{siteId}` URL as the webhook endpoint and subscribe to `payment.succeeded` and `refund.succeeded`. The webhook signature is verified against the encrypted per-site secret. Pass `trail.visitorId()` to the checkout server and include it as Dodo `metadata.revtrail_vid` to connect a payment with the visitor and the latest known session.
+
+Trusted servers can also record revenue with `POST /api/v1/revenue` and a write-scoped API key. The request includes `siteId`, optional `visitorId`, integer `amount` in minor units, ISO currency, and unique `paymentId`; `kind: "refund"` records a negative amount. The `revtrail/server` SDK exposes `revenue()` for this API. Revenue reports show currency totals, paying visitors, first-touch or payment-session source, landing page, and refunds. Currencies are not converted.
+
+## Server-side custom events
+
+`POST /api/v1/events` accepts one event or a batch of up to 100. Authenticate with a write-scoped API key. Provide either `visitorId` or an identified `userId`, plus `siteId`, event `name`, optional scalar `props`, and optional `occurredAt` within the supported time window. The `revtrail/server` SDK exposes `track()` and `trackBatch()` and reuses an event ID for its retry.
+
+## `revtrail` package
+
+`packages/revtrail` builds these package entry points:
+
+- `revtrail` — browser API.
+- `revtrail/react` — React component and hook.
+- `revtrail/next` — Next.js component, script helpers, and `createRevtrailProxy` for a first-party script and collection route.
+- `revtrail/server` — authenticated server-side custom event and revenue client.
+- `revtrail/dodo` — `withRevtrail()` helper to add `revtrail_vid` to Dodo checkout metadata.
+
+The package is currently private and built from the repository; it is not published to npm. See the package README in the repository and the [first-party proxy guide](/docs/proxying).
+
+## MCP server
+
+Revtrail exposes a Streamable HTTP MCP server at `/api/mcp`. Create a scoped API key in **Account → API keys**, then connect an MCP client with `Authorization: Bearer rt_live_…`. Keys are read-only by default and can be restricted to selected sites.
+
+Tools include `list_sites`, `create_site`, `get_install_instructions`, `verify_install`, `verify_event`, `connect_payments`, `get_overview`, `get_sources`, `get_pages`, `get_events`, `get_revenue`, `compare_periods`, and `get_realtime`. Site ownership and key scope are checked. Results are compact aggregates; there are no delete, billing, or account-settings tools. See [MCP documentation](/docs/mcp).
+
+## Documentation
+
+- [Getting started](/docs)
+- [Install](/docs/install)
+- [Custom events and server events](/docs/custom-events)
+- [Revenue attribution and Dodo](/docs/revenue)
+- [First-party proxy](/docs/proxying)
+- [MCP server](/docs/mcp)
+- [Privacy and data](/docs/privacy)
+- [Live dashboard demo](/demo)
