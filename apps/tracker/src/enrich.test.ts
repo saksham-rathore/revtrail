@@ -32,4 +32,25 @@ describe("request enrichment", () => {
     expect(enriched.browser).toBeDefined();
     expect(enriched).not.toHaveProperty("userAgent");
   });
+
+  it("sets unavailable proxied geo to null instead of using the proxy edge location", () => {
+    const enriched = enrichPayload(
+      pageview,
+      "Mozilla/5.0 Chrome/123.0",
+      { country: "US", region: "California", city: "San Francisco" },
+      {},
+    );
+
+    expect(enriched).toMatchObject({ country: null, region: null, city: null });
+  });
+
+  it("validates and sanitizes proxied geo hints", () => {
+    const enriched = enrichPayload(pageview, "Mozilla/5.0 Chrome/123.0", undefined, {
+      country: "usa",
+      region: " North\nDistrict\u0000 ",
+      city: "x".repeat(81),
+    });
+
+    expect(enriched).toMatchObject({ country: null, region: "NorthDistrict", city: null });
+  });
 });

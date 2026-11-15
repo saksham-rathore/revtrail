@@ -1,5 +1,6 @@
 import { UAParser } from "ua-parser-js";
 import type { GeoProperties } from "./env";
+import type { ProxyGeoHints } from "./proxy";
 import type { QueueMessage, TrailPayload } from "./schema";
 
 const clickAttribution = {
@@ -11,7 +12,9 @@ const clickAttribution = {
 } satisfies Record<NonNullable<TrailPayload["clickId"]>, { source: string; medium: string }>;
 
 export function applyClickAttribution(payload: TrailPayload): TrailPayload {
-  const hasUtm = Object.values(payload.utm ?? {}).some((value) => value !== undefined && value !== "");
+  const hasUtm = Object.values(payload.utm ?? {}).some(
+    (value) => value !== undefined && value !== "",
+  );
   if (!payload.clickId || hasUtm) return payload;
 
   return { ...payload, utm: clickAttribution[payload.clickId] };
@@ -27,10 +30,7 @@ export function getReferrerHost(referrer?: string): string | undefined {
   }
 }
 
-function getDevice(
-  parsedType: string | undefined,
-  screenWidth: number,
-): QueueMessage["device"] {
+function getDevice(parsedType: string | undefined, screenWidth: number): QueueMessage["device"] {
   if (parsedType === "mobile") return "mobile";
   if (parsedType === "tablet") return "tablet";
   if (screenWidth < 768) return "mobile";
@@ -42,16 +42,41 @@ function optionalGeoValue(value: string | undefined): string | undefined {
   return value?.trim() || undefined;
 }
 
+function safeProxyGeoValue(value: string | undefined): string | undefined {
+  const clean = value?.replace(/\p{Cc}/gu, "").trim();
+  return clean && clean.length <= 80 ? clean : undefined;
+}
+
+type EnrichedPayload = Omit<QueueMessage, "eventId" | "ts" | "country" | "region" | "city"> & {
+  country?: string | null;
+  region?: string | null;
+  city?: string | null;
+};
+
 export function enrichPayload(
   input: TrailPayload,
   userAgent: string,
   cf?: GeoProperties,
-): Omit<QueueMessage, "eventId" | "ts"> {
+  proxyGeo?: ProxyGeoHints,
+): EnrichedPayload {
   const payload = applyClickAttribution(input);
   const ua = new UAParser(userAgent).getResult();
   const country = optionalGeoValue(cf?.country)?.toUpperCase();
   const region = optionalGeoValue(cf?.region ?? cf?.regionCode);
   const city = optionalGeoValue(cf?.city);
+  const proxyCountry = proxyGeo?.country?.trim() ?? "";
+  const geo =
+    proxyGeo === undefined
+      ? {
+          ...(country?.length === 2 ? { country } : {}),
+          ...(region ? { region } : {}),
+          ...(city ? { city } : {}),
+        }
+      : {
+          country: /^[A-Z]{2}$/.test(proxyCountry) ? proxyCountry : null,
+          region: safeProxyGeoValue(proxyGeo.region) ?? null,
+          city: safeProxyGeoValue(proxyGeo.city) ?? null,
+        };
   const referrerHost = getReferrerHost(payload.referrer);
   const browser = optionalGeoValue(ua.browser.name);
   const os = optionalGeoValue(ua.os.name);
@@ -59,9 +84,7 @@ export function enrichPayload(
   return {
     ...payload,
     device: getDevice(ua.device.type, payload.screenWidth),
-    ...(country?.length === 2 ? { country } : {}),
-    ...(region ? { region } : {}),
-    ...(city ? { city } : {}),
+    ...geo,
     ...(referrerHost ? { referrerHost } : {}),
     ...(browser ? { browser } : {}),
     ...(os ? { os } : {}),
