@@ -1,0 +1,50 @@
+{
+  "name": "revtrail",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "types": "./dist/types/revtrail/src/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/revtrail/src/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/types/revtrail/src/react.d.ts",
+      "import": "./dist/react.js",
+      "default": "./dist/react.js"
+    },
+    "./next": {
+      "types": "./dist/types/revtrail/src/next.d.ts",
+      "import": "./dist/next.js",
+      "default": "./dist/next.js"
+    },
+    "./server": {
+      "types": "./dist/types/revtrail/src/server.d.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
+    },
+    "./dodo": {
+      "types": "./dist/types/revtrail/src/dodo.d.ts",
+      "import": "./dist/dodo.js",
+      "default": "./dist/dodo.js"
+    }
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target browser --format esm --minify --outfile dist/index.js && bun build src/react.tsx --target browser --format esm --external react --banner='\"use client\";' --outfile dist/react.js && bun build src/proxy.ts --target browser --format esm --minify --outfile dist/proxy.js && bun build src/next.ts --target browser --format esm --no-bundle --outfile dist/next.js && bun build src/server.ts --target browser --format esm --outfile dist/server.js && bun build src/dodo.ts --target browser --format esm --outfile dist/dodo.js && tsc --project tsconfig.build.json --emitDeclarationOnly"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }
+}
