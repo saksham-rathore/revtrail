@@ -17,19 +17,24 @@ const payload = {
 function createBindings() {
   const send = vi.fn(async (_message: unknown) => undefined);
   const limit = vi.fn(async () => ({ success: true }));
+  const proxyLimit = vi.fn(async () => ({ success: true }));
   const env = {
     HYPERDRIVE: {} as Hyperdrive,
     EVENTS_QUEUE: { send },
     RATE_LIMITER: { limit },
+    PROXY_RATE_LIMITER: { limit: proxyLimit },
   } as unknown as TrackerEnv;
-  return { env, send, limit };
+  return { env, send, limit, proxyLimit };
 }
 
 async function collect(
   app: ReturnType<typeof createApp>,
   env: TrackerEnv,
   body: unknown = payload,
-  headers: Record<string, string> = { "Content-Type": "text/plain", "User-Agent": "Mozilla/5.0 Chrome/123.0" },
+  headers: Record<string, string> = {
+    "Content-Type": "text/plain",
+    "User-Agent": "Mozilla/5.0 Chrome/123.0",
+  },
 ) {
   return app.request(
     "/collect",
@@ -48,7 +53,11 @@ describe("tracker collector", () => {
   });
 
   it("returns 202 and queues nothing for bot user agents", async () => {
-    const getSite = vi.fn(async () => ({ id: "site_demo", domain: "myapp.com" }));
+    const getSite = vi.fn(async () => ({
+      id: "site_demo",
+      domain: "myapp.com",
+      overLimitAt: null,
+    }));
     const app = createApp({ getSite });
     const { env, send } = createBindings();
 
@@ -70,7 +79,9 @@ describe("tracker collector", () => {
   });
 
   it.each(["other.com", "evilmyapp.com"])("rejects hostname %s", async (hostname) => {
-    const app = createApp({ getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com" })) });
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt: null })),
+    });
     const { env, send } = createBindings();
 
     const response = await collect(app, env, { ...payload, hostname });
@@ -80,7 +91,9 @@ describe("tracker collector", () => {
   });
 
   it("allows a proper site subdomain", async () => {
-    const app = createApp({ getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com" })) });
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt: null })),
+    });
     const { env, send } = createBindings();
 
     const response = await collect(app, env, { ...payload, hostname: "www.myapp.com" });
@@ -89,8 +102,38 @@ describe("tracker collector", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
+  it("returns 202 and drops events for a site over its limit this UTC month", async () => {
+    const now = new Date();
+    const overLimitAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt })),
+    });
+    const { env, send } = createBindings();
+
+    const response = await collect(app, env);
+
+    expect(response.status).toBe(202);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("ignores an over-limit flag from a previous UTC month", async () => {
+    const now = new Date();
+    const overLimitAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15));
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt })),
+    });
+    const { env, send } = createBindings();
+
+    const response = await collect(app, env);
+
+    expect(response.status).toBe(202);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it("returns 413 when the request body exceeds 8 KB", async () => {
-    const app = createApp({ getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com" })) });
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt: null })),
+    });
     const { env } = createBindings();
 
     const response = await collect(app, env, "x".repeat(8 * 1024 + 1));
@@ -99,7 +142,9 @@ describe("tracker collector", () => {
   });
 
   it("does not place the client IP or raw user agent in the queue message", async () => {
-    const app = createApp({ getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com" })) });
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt: null })),
+    });
     const { env, send } = createBindings();
     const rawUserAgent = "Mozilla/5.0 SecretBrowser/9.9";
 
@@ -117,6 +162,66 @@ describe("tracker collector", () => {
     expect(message).not.toHaveProperty("userAgent");
     expect(JSON.stringify(message)).not.toContain("203.0.113.42");
     expect(JSON.stringify(message)).not.toContain(rawUserAgent);
+  });
+
+  it("uses proxied geo hints and applies both rate limits", async () => {
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt: null })),
+    });
+    const { env, send, limit, proxyLimit } = createBindings();
+
+    const response = await collect(app, env, payload, {
+      "Content-Type": "text/plain",
+      "User-Agent": "Mozilla/5.0 Chrome/123.0",
+      "CF-Connecting-IP": "198.51.100.9",
+      "X-Revtrail-Client-IP": "203.0.113.42",
+      "X-Revtrail-Country": "IN",
+      "X-Revtrail-Region": "Karnataka",
+      "X-Revtrail-City": "Bengaluru Urban",
+    });
+
+    expect(response.status).toBe(202);
+    expect(limit).toHaveBeenCalledWith({ key: "site_demo:203.0.113.42" });
+    expect(proxyLimit).toHaveBeenCalledWith({ key: "proxy:198.51.100.9" });
+    const message = send.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(message).toMatchObject({ country: "IN", region: "Karnataka", city: "Bengaluru Urban" });
+    expect(JSON.stringify(message)).not.toContain("203.0.113.42");
+    expect(JSON.stringify(message)).not.toContain("198.51.100.9");
+  });
+
+  it("ignores a non-IP forwarded client value and uses the connecting IP", async () => {
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt: null })),
+    });
+    const { env, limit, proxyLimit } = createBindings();
+
+    const response = await collect(app, env, payload, {
+      "Content-Type": "text/plain",
+      "User-Agent": "Mozilla/5.0 Chrome/123.0",
+      "CF-Connecting-IP": "198.51.100.9",
+      "X-Revtrail-Client-IP": "attacker-controlled",
+    });
+
+    expect(response.status).toBe(202);
+    expect(limit).toHaveBeenCalledWith({ key: "site_demo:198.51.100.9" });
+    expect(proxyLimit).toHaveBeenCalledWith({ key: "proxy:198.51.100.9" });
+  });
+
+  it("leaves the proxy-wide limit unused for direct collection requests", async () => {
+    const app = createApp({
+      getSite: vi.fn(async () => ({ id: "site_demo", domain: "myapp.com", overLimitAt: null })),
+    });
+    const { env, limit, proxyLimit } = createBindings();
+
+    const response = await collect(app, env, payload, {
+      "Content-Type": "text/plain",
+      "User-Agent": "Mozilla/5.0 Chrome/123.0",
+      "CF-Connecting-IP": "198.51.100.9",
+    });
+
+    expect(response.status).toBe(202);
+    expect(limit).toHaveBeenCalledWith({ key: "site_demo:198.51.100.9" });
+    expect(proxyLimit).not.toHaveBeenCalled();
   });
 
   it("answers preflight requests with the required CORS headers", async () => {

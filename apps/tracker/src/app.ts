@@ -4,7 +4,8 @@ import { cors } from "hono/cors";
 import { shouldDropForBot } from "./bots";
 import { enrichPayload } from "./enrich";
 import type { Site, TrackerEnv } from "./env";
-import { trailPayloadSchema } from "./schema";
+import { readProxyRequest } from "./proxy";
+import { type QueueMessage, trailPayloadSchema } from "./schema";
 import { getSite } from "./sites";
 
 export type TrackerEventType = EventType;
@@ -71,10 +72,22 @@ export function createApp(dependencies: AppDependencies = {}) {
       return context.text("Hostname is not allowed", 403);
     }
 
-    const clientIp = context.req.header("CF-Connecting-IP") ?? "";
+    if (site.overLimitAt && isCurrentUtcMonth(site.overLimitAt, new Date())) {
+      return context.body(null, 202);
+    }
+
+    const proxy = readProxyRequest(context.req.raw.headers);
+    const connectingIp = context.req.header("CF-Connecting-IP") ?? "";
+    const clientIp = proxy?.clientIp ?? connectingIp;
     try {
-      const rate = await context.env.RATE_LIMITER.limit({ key: `${site.id}:${clientIp}` });
-      if (!rate.success) return context.text("Rate limit exceeded", 429);
+      const limits = [
+        context.env.RATE_LIMITER.limit({ key: `${site.id}:${clientIp}` }),
+        ...(proxy
+          ? [context.env.PROXY_RATE_LIMITER.limit({ key: `proxy:${proxy.connectingIp}` })]
+          : []),
+      ];
+      const rates = await Promise.all(limits);
+      if (rates.some((rate) => !rate.success)) return context.text("Rate limit exceeded", 429);
     } catch {
       return context.text("Collector unavailable", 503);
     }
@@ -83,11 +96,11 @@ export function createApp(dependencies: AppDependencies = {}) {
     const message = {
       eventId: crypto.randomUUID(),
       ts: new Date().toISOString(),
-      ...enrichPayload(validation.data, userAgent ?? "", cf),
+      ...enrichPayload(validation.data, userAgent ?? "", cf, proxy?.geo),
     };
 
     try {
-      await context.env.EVENTS_QUEUE.send(message);
+      await context.env.EVENTS_QUEUE.send(message as QueueMessage);
     } catch {
       return context.text("Collector unavailable", 503);
     }
@@ -96,6 +109,10 @@ export function createApp(dependencies: AppDependencies = {}) {
   });
 
   return app;
+}
+
+function isCurrentUtcMonth(date: Date, now: Date): boolean {
+  return date.getUTCFullYear() === now.getUTCFullYear() && date.getUTCMonth() === now.getUTCMonth();
 }
 
 export const app = createApp();
