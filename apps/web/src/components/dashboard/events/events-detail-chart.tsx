@@ -1,39 +1,91 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { usePrefersReducedMotion } from "@number-flow/react";
+import { useId, useRef } from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import type { DateBucket } from "@/lib/date-range";
 import type { EventBucket } from "@/lib/queries/events";
 import styles from "./events-view.module.css";
 
 export function EventsDetailChart({ data, bucket }: { data: EventBucket[]; bucket: DateBucket }) {
+  const gradientId = useId().replaceAll(":", "");
+  const reduced = usePrefersReducedMotion();
+  const hasRendered = useRef(false);
+  const animate = !hasRendered.current && !reduced;
+  hasRendered.current = true;
+
   return (
-    <div className={styles.detailChart}>
+    <div
+      className={styles.detailChart}
+      role="img"
+      aria-label={`Event count by ${bucket === "hour" ? "hour" : "day"}`}
+    >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 9, right: 3, bottom: 0, left: -18 }}>
-          <CartesianGrid vertical={false} stroke="var(--dash-soft-border)" />
+        <AreaChart data={data} margin={{ top: 12, right: 10, bottom: 2, left: -12 }}>
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart-fill-from)" stopOpacity={0.23} />
+              <stop offset="75%" stopColor="var(--chart-fill-to)" stopOpacity={0.07} />
+              <stop offset="100%" stopColor="var(--chart-fill-to)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
           <XAxis
             dataKey="label"
-            tick={{ fill: "var(--dash-muted)", fontSize: 9 }}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
-            interval={bucket === "hour" ? 3 : "preserveStartEnd"}
-            minTickGap={12}
+            interval="preserveStartEnd"
+            minTickGap={24}
           />
-          <YAxis hide allowDecimals={false} />
+          <YAxis hide allowDecimals={false} domain={[0, (max: number) => Math.max(max, 3)]} />
           <Tooltip
-            cursor={{ fill: "var(--dash-sidebar)" }}
-            contentStyle={{
-              background: "var(--dash-panel)",
-              borderColor: "var(--dash-border)",
-              borderRadius: 8,
-              color: "var(--dash-ink)",
-              fontSize: 11,
-            }}
-            formatter={(value) => [Number(value ?? 0), "Events"]}
+            cursor={{ stroke: "var(--card-border)", strokeDasharray: "4 4" }}
+            content={<EventTooltip />}
           />
-          <Bar dataKey="count" fill="var(--dash-accent)" radius={[3, 3, 0, 0]} maxBarSize={17} />
-        </BarChart>
+          <Area
+            type="monotone"
+            dataKey="count"
+            stroke="var(--chart-line)"
+            strokeWidth={2}
+            fill={`url(#${gradientId})`}
+            activeDot={{
+              r: 4,
+              strokeWidth: 2,
+              stroke: "var(--card-inner)",
+              fill: "var(--chart-line)",
+            }}
+            isAnimationActive={animate}
+            animationDuration={400}
+          />
+        </AreaChart>
       </ResponsiveContainer>
+    </div>
+  );
+}
+
+function EventTooltip({
+  active,
+  label,
+  payload,
+}: {
+  active?: boolean;
+  label?: string | number;
+  payload?: Array<{ value?: number | string }>;
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className={styles.chartTooltip}>
+      <strong>{label}</strong>
+      <span>{Number(payload[0]?.value ?? 0).toLocaleString("en-US")} events</span>
     </div>
   );
 }
