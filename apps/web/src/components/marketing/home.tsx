@@ -1,568 +1,520 @@
 import Link from "next/link";
-import { CopyButton } from "@/components/marketing/copy-button";
+import { AnimatedNumber } from "@/components/marketing/animated-number";
+import { DashboardPerspective } from "@/components/marketing/dashboard-perspective";
+import { FAQAccordion } from "@/components/marketing/faq-accordion";
+import { InstallTabs } from "@/components/marketing/install-tabs";
+import { Reveal } from "@/components/marketing/reveal";
+import { formatSampleCurrency, marketingSampleData } from "@/components/marketing/sample-data";
+import {
+  AgentChatVisual,
+  IntegrationsOrbitVisual,
+  LiveEventsVisual,
+  ProxyShieldVisual,
+  RealtimeMapVisual,
+  RevenueBarsVisual,
+  TrackingBeamVisual,
+} from "@/components/marketing/visuals";
 import { getPlanCatalog } from "@/lib/plans";
 
-const scriptTag =
-  '<script defer src="https://YOUR_TRACKER_HOST/trail.js" data-site="YOUR_SITE_ID"></script>';
-const agentPrompt = `Add Revtrail to this project by placing its analytics script in the root document head or framework root layout. Use the right file for this project, preserve the defer and data-site attributes, and replace the placeholders with the tracker URL and site ID from my Revtrail dashboard.\n\n${scriptTag}`;
-
-const features = [
-  {
-    icon: "overview",
-    title: "A clear overview",
-    text: "See pageviews, visits, and the pages people spend time on in one place.",
-  },
-  {
-    icon: "realtime",
-    title: "What’s happening now",
-    text: "Use Realtime to see activity as events arrive from your site.",
-  },
-  {
-    icon: "sources",
-    title: "Where visits begin",
-    text: "Follow referrers, campaigns, paid clicks, and AI assistant traffic.",
-  },
-  {
-    icon: "events",
-    title: "Events that matter",
-    text: "Send your own events with trail.track and properties that fit your product.",
-  },
-  {
-    icon: "context",
-    title: "Useful visitor context",
-    text: "Understand country, region, city, device, browser, and operating system.",
-  },
-  {
-    icon: "install",
-    title: "A small, simple install",
-    text: "Add one deferred script, or ask your coding agent to place it for you.",
-  },
-  {
-    icon: "revenue",
-    title: "Revenue by source",
-    text: "Connect Dodo Payments to see revenue, refunds, and the sources behind each payment.",
-  },
-  {
-    icon: "agents",
-    title: "Analytics for AI agents",
-    text: "Connect Claude Code, Cursor, or another MCP client with a scoped API key.",
-  },
+const integrations = [
+  "Next.js",
+  "React",
+  "Vue",
+  "Astro",
+  "Svelte",
+  "WordPress",
+  "Dodo Payments",
+  "Claude Code",
+  "Cursor",
+  "Codex",
 ];
 
 const faqs = [
   {
-    question: "What does Revtrail track?",
+    question: "What does Revtrail collect?",
     answer:
-      "Pageviews, time on page, referrers, UTM campaign values, supported ad click IDs, custom events, and visitor context such as location and device details.",
+      "Revtrail records pageviews, custom events, engagement, and payment events you send from Dodo or your server. It keeps campaign values and useful device or location context while leaving full query strings, URL hashes, and form contents out of analytics records.",
   },
   {
-    question: "Does Revtrail use cookies?",
+    question: "Does Revtrail use cookies or store IP addresses?",
     answer:
-      "No. Revtrail uses localStorage for an anonymous visitor ID. It does not set an analytics cookie.",
+      "The tracker sends no cookies. Anonymous visitor and session IDs use localStorage when it is available, with an in-memory fallback. The collector uses a request IP for rate limiting, then discards it; IP addresses are not stored in analytics records.",
   },
   {
-    question: "Are visitor IP addresses stored?",
+    question: "How do I see revenue by source?",
     answer:
-      "No. The collector uses a request IP as a rate-limit key, then discards it; IP addresses are not stored in analytics records.",
+      "Connect a verified Dodo Payments webhook, or send payment events from a trusted server through the revenue API. Include the visitor ID with checkout metadata to connect a payment to its visit and source.",
   },
   {
-    question: "Can I track signups or other actions?",
+    question: "Can my coding agent set up Revtrail?",
     answer:
-      "Yes. Call trail.track(name, props) for product actions, send trusted server events through the API, or connect Dodo Payments for revenue attribution.",
+      "Yes. Claude Code, Cursor, and other compatible MCP clients can use Revtrail’s 13 tools to get install instructions, verify incoming events, and read aggregated analytics. API keys are read-only by default.",
   },
   {
-    question: "Will it work with my framework?",
+    question: "Which frameworks can I use it with?",
     answer:
-      "The tracker is a script tag, with install examples for HTML, Next.js, React/Vite, Astro, Vue/Nuxt, and WordPress in the docs.",
+      "The deferred script tag works anywhere that can load a script. Revtrail also has package entry points and installation examples for Next.js, React, Astro, Vue, Nuxt, SvelteKit, WordPress, and plain HTML.",
   },
   {
-    question: "Can I look around before signing up?",
-    answer: "Yes. The live demo is available at /demo and does not require signup.",
+    question: "What is included on the free plan?",
+    answer:
+      "The Free plan includes up to 10,000 events per month for one site. Starter and Growth raise the event and site limits; all current product features are included on every plan.",
   },
-];
+] as const;
+
+const planCatalog = getPlanCatalog();
 
 export function MarketingHome() {
   return (
-    <main>
-      <section className="hero-section section-wrap">
-        <div className="hero-copy">
-          <h1>See what’s happening on your site.</h1>
-          <p className="hero-description">
-            Simple, privacy-friendly analytics for founders and small teams. Understand visits,
-            sources, and the events that matter with one small script.
-          </p>
-          <div className="hero-actions">
-            <Link className="button" href="/signup">
-              Start free
-            </Link>
-            <Link className="button button-quiet" href="/demo">
-              See the live demo <ArrowIcon />
-            </Link>
-          </div>
-          <p className="hero-facts">
-            <span>~2 KB gzipped</span>
-            <span>Loads with defer</span>
-            <span>No IP addresses stored</span>
-          </p>
+    <main className="mk-main">
+      <section className="mk-hero" id="product" aria-labelledby="hero-title">
+        <div className="mk-hero-glow" aria-hidden="true" />
+        <div className="mk-hero-rings" aria-hidden="true">
+          <span />
+          <span />
+          <span />
         </div>
-        <OverviewPreview />
+        <div className="mk-wrap mk-hero-inner">
+          <Reveal className="mk-hero-copy">
+            <Link className="mk-announcement" href="/docs/mcp">
+              <span className="mk-announcement-dot" aria-hidden="true" />
+              New: MCP server for Claude &amp; Cursor <ArrowIcon />
+            </Link>
+            <h1 id="hero-title">
+              See which links bring <span>paying customers</span>
+            </h1>
+            <p className="mk-hero-summary">
+              Follow visits through to revenue with a ~2 KB deferred script. See revenue by source
+              without analytics cookies, then ask your coding agent what to do next.
+            </p>
+            <div className="mk-actions">
+              <Link className="mk-button mk-button-primary" href="/signup">
+                Start free <ArrowIcon />
+              </Link>
+              <Link className="mk-button mk-button-secondary" href="/demo">
+                View live demo
+              </Link>
+            </div>
+            <ul className="mk-hero-trust" aria-label="Revtrail at a glance">
+              <li>
+                <CheckIcon /> Free up to 10K events/mo
+              </li>
+              <li>
+                <CheckIcon /> No analytics cookies
+              </li>
+              <li>
+                <CheckIcon /> ~2 KB gzipped script
+              </li>
+            </ul>
+          </Reveal>
+        </div>
       </section>
 
-      <section className="section-wrap install-section" id="install">
-        <div className="section-heading install-heading">
-          <h2>From zero to receiving data in 2 minutes.</h2>
-          <p>
-            Add your site, install the script, and confirm the first event arrives. If you work with
-            a coding agent, let it place the snippet.
-          </p>
+      <DashboardPerspective />
+
+      <section className="mk-marquee" aria-label="Works with these tools and frameworks">
+        <div className="mk-wrap mk-marquee-inner">
+          <span className="mk-marquee-label">Works with</span>
+          <div className="mk-marquee-window">
+            <div className="mk-marquee-track">
+              {[0, 1].map((copy) => (
+                <ul className="mk-marquee-list" key={copy} aria-hidden={copy === 1}>
+                  {integrations.map((integration) => (
+                    <li key={integration}>{integration}</li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className="install-layout">
-          <ol className="install-steps">
+      </section>
+
+      <section className="mk-section mk-wrap" id="features" aria-labelledby="bento-title">
+        <Reveal className="mk-section-heading">
+          <h2 id="bento-title">Everything you need to see what’s working</h2>
+          <p>Follow the path from first visit to the payment that matters.</p>
+        </Reveal>
+        <div className="mk-bento-grid">
+          <article className="mk-bento-card mk-bento-map">
+            <div className="mk-bento-visual mk-bento-visual-map">
+              <RealtimeMapVisual />
+            </div>
+            <div className="mk-bento-copy">
+              <h3>Know who’s here, as it happens</h3>
+              <p>See live visitors and the pages they’re exploring.</p>
+            </div>
+          </article>
+          <article className="mk-bento-card mk-bento-revenue">
+            <div className="mk-bento-visual">
+              <RevenueBarsVisual />
+            </div>
+            <div className="mk-bento-copy">
+              <h3>Revenue by source</h3>
+              <p>Connect a payment to the link and page that earned it.</p>
+            </div>
+          </article>
+          <article className="mk-bento-card mk-bento-agent">
+            <div className="mk-bento-visual">
+              <AgentChatVisual />
+            </div>
+            <div className="mk-bento-copy">
+              <h3>Ask your agent</h3>
+              <p>Get a useful answer from your analytics, right in your workflow.</p>
+            </div>
+          </article>
+          <article className="mk-bento-card mk-bento-integrations">
+            <div className="mk-bento-visual">
+              <IntegrationsOrbitVisual />
+            </div>
+            <div className="mk-bento-copy">
+              <h3>Fits your stack</h3>
+              <p>Start with a script tag, framework package, or your coding agent.</p>
+            </div>
+          </article>
+          <article className="mk-bento-card mk-bento-events">
+            <div className="mk-bento-visual">
+              <LiveEventsVisual />
+            </div>
+            <div className="mk-bento-copy">
+              <h3>See the first event land</h3>
+              <p>Live events make it easy to confirm your setup is working.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className="mk-section mk-how mk-wrap" id="how-it-works" aria-labelledby="how-title">
+        <Reveal className="mk-section-heading">
+          <h2 id="how-title">From first visit to first answer</h2>
+          <p>Start tracking in minutes. Connect payments whenever you’re ready.</p>
+        </Reveal>
+        <div className="mk-steps-line" aria-hidden="true">
+          <span />
+        </div>
+        <div className="mk-steps-grid">
+          <Reveal className="mk-step-card" delay={0}>
+            <span className="mk-step-index">01</span>
+            <h3>Add the tag</h3>
+            <p>Paste one deferred script, or ask your agent to install it.</p>
+            <div className="mk-step-code">
+              <InstallTabs />
+            </div>
+          </Reveal>
+          <Reveal className="mk-step-card" delay={0.06}>
+            <span className="mk-step-index">02</span>
+            <h3>Watch an event arrive</h3>
+            <p>Confirm the first pageview in your dashboard or with verify_install.</p>
+            <div className="mk-step-visual mk-step-events">
+              <LiveEventsVisual />
+            </div>
+          </Reveal>
+          <Reveal className="mk-step-card" delay={0.12}>
+            <span className="mk-step-index">03</span>
+            <h3>Connect payments</h3>
+            <p>Link verified Dodo payments and see which sources bring customers.</p>
+            <RevenueMiniCard />
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="mk-section mk-feature-split mk-wrap" aria-labelledby="agent-title">
+        <Reveal className="mk-feature-copy">
+          <h2 id="agent-title">Built for your AI agent</h2>
+          <p className="mk-feature-lead">
+            Your coding agent can set up tracking, confirm data is arriving, and answer the next
+            question from the same place you work.
+          </p>
+          <ul className="mk-feature-points">
             <li>
-              <span className="step-number">1</span>
-              <div>
-                <h3>Add your site</h3>
-                <p>Create a site in Revtrail and copy its install snippet.</p>
-              </div>
-            </li>
-            <li>
-              <span className="step-number">2</span>
-              <div>
-                <h3>Install in your root head</h3>
-                <p>
-                  Paste the script tag into your document head, or use the prompt with Claude Code
-                  or Cursor.
-                </p>
-              </div>
-            </li>
-            <li>
-              <span className="step-number">3</span>
-              <div>
-                <h3>See “Receiving data”</h3>
-                <p>
-                  Open your site and watch the install status update when the tracker sends its
-                  first event.
-                </p>
-              </div>
-            </li>
-          </ol>
-          <div className="install-example">
-            <div className="code-heading">
+              <CheckIcon />
               <span>
-                HTML · inside <code>&lt;head&gt;</code>
+                <strong>13 MCP tools</strong> for setup and aggregated analytics
               </span>
-              <CopyButton value={scriptTag} label="Copy script" />
-            </div>
-            <pre>
-              <code>{scriptTag}</code>
-            </pre>
-            <p className="code-note">
-              Replace the placeholders with the tracker URL and site ID from your dashboard.
-            </p>
-            <div className="prompt-row">
-              <div>
-                <strong>Using an AI coding agent?</strong>
-                <span>Copy the setup prompt, then paste it into Claude Code or Cursor.</span>
-              </div>
-              <CopyButton value={agentPrompt} label="Copy prompt for your AI agent" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="feature-section section-wrap" id="features">
-        <div className="section-heading">
-          <h2>The signal you came for.</h2>
-          <p>Enough context to make a good next decision, without a heavy analytics setup.</p>
-        </div>
-        <ul className="feature-grid">
-          {features.map((feature) => (
-            <li className="feature-item" key={feature.title}>
-              <FeatureIcon kind={feature.icon} />
-              <h3>{feature.title}</h3>
-              <p>{feature.text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="privacy-section" id="privacy">
-        <div className="privacy-inner section-wrap">
-          <div className="privacy-copy">
-            <h2>Analytics with less personal data.</h2>
-            <p>
-              Revtrail uses localStorage for an anonymous visitor ID, not cookies. It does not store
-              IP addresses. Page URLs are collected without query strings or hashes; only UTM values
-              are kept for campaign attribution.
-            </p>
-            <Link className="text-link" href="/docs/privacy">
-              Read how data is handled <ArrowIcon />
-            </Link>
-          </div>
-          <ul className="privacy-facts">
-            <li>
-              <CheckIcon />
-              <span>No analytics cookies</span>
             </li>
             <li>
               <CheckIcon />
-              <span>IP addresses are not stored</span>
+              <span>
+                <strong>verify_install</strong> waits for a pageview and gives troubleshooting steps
+              </span>
             </li>
             <li>
               <CheckIcon />
-              <span>Non-UTM query strings and hashes are dropped</span>
+              <span>
+                <strong>Read-only by default</strong> with site-scoped API keys
+              </span>
+            </li>
+            <li>
+              <CheckIcon />
+              <span>
+                <strong>Ready to read</strong> with a product guide at <code>/llms.txt</code>
+              </span>
             </li>
           </ul>
-        </div>
+          <Link className="mk-text-link" href="/docs/mcp">
+            Explore the MCP server <ArrowIcon />
+          </Link>
+          <div className="mk-tool-terminal">
+            <div className="mk-terminal-head">
+              <span>
+                <i />
+                <i />
+                <i />
+              </span>
+              <b>revtrail · mcp</b>
+              <span>read-only</span>
+            </div>
+            <div className="mk-terminal-line">
+              <span>›</span> get_revenue(<b>range</b>=<em>"7d"</em>)
+            </div>
+            <div className="mk-terminal-line">
+              <span>›</span> get_sources(<b>range</b>=<em>"7d"</em>)
+            </div>
+            <div className="mk-terminal-line">
+              <span>›</span> verify_install(<b>site_id</b>=<em>"site_…"</em>)
+            </div>
+            <div className="mk-terminal-foot">
+              <CheckIcon /> Site scope checked · summary data only
+            </div>
+          </div>
+        </Reveal>
+        <Reveal className="mk-feature-visual" delay={0.08}>
+          <TrackingBeamVisual />
+        </Reveal>
       </section>
 
-      <section className="pricing-section section-wrap" id="pricing">
-        <div className="section-heading pricing-heading">
-          <h2>Room to grow, with a clear price.</h2>
-          <p>Early access pricing. Plans differ by monthly event volume and number of sites.</p>
-        </div>
-        <div className="pricing-grid">
-          {getPlanCatalog().map((plan) => (
-            <PricingCard
-              key={plan.id}
-              name={plan.name}
-              price={formatPlanPrice(plan.monthlyPriceUsd)}
-              events={`${formatPlanLimit(plan.eventsPerMonth)} events / month`}
-              sites={`${formatPlanLimit(plan.siteLimit)} ${plan.siteLimit === 1 ? "site" : "sites"}`}
-              featured={plan.id === "growth"}
-            />
-          ))}
-        </div>
-        <p className="pricing-footnote">Every plan includes all current product features.</p>
-      </section>
-
-      <section className="faq-section section-wrap" id="faq">
-        <div className="faq-intro">
-          <h2>Questions, answered.</h2>
-          <p>
-            Find setup details in the <Link href="/docs">documentation</Link>, or take a look at the{" "}
-            <Link href="/demo">live demo</Link>.
+      <section
+        className="mk-section mk-feature-split mk-feature-private mk-wrap"
+        aria-labelledby="private-title"
+      >
+        <Reveal className="mk-feature-visual">
+          <ProxyShieldVisual />
+        </Reveal>
+        <Reveal className="mk-feature-copy" delay={0.08}>
+          <h2 id="private-title">Private by default, more resilient by design</h2>
+          <p className="mk-feature-lead">
+            Keep the signal that helps you understand your site, without sending a full trail of
+            personal data.
           </p>
-        </div>
-        <div className="faq-list">
-          {faqs.map((faq) => (
-            <details className="faq-item" key={faq.question}>
-              <summary>
-                {faq.question}
-                <span aria-hidden="true" />
-              </summary>
-              <p>{faq.answer}</p>
-            </details>
-          ))}
+          <ul className="mk-feature-points">
+            <li>
+              <CheckIcon />
+              <span>
+                <strong>No analytics cookies</strong> — IDs use localStorage when available
+              </span>
+            </li>
+            <li>
+              <CheckIcon />
+              <span>
+                <strong>No stored IP addresses</strong> in analytics records
+              </span>
+            </li>
+            <li>
+              <CheckIcon />
+              <span>
+                <strong>Campaign values only</strong> — full query strings and hashes are dropped
+              </span>
+            </li>
+            <li>
+              <CheckIcon />
+              <span>
+                <strong>First-party proxy</strong> at <code>/_rt</code> helps requests avoid
+                third-party blocklists
+              </span>
+            </li>
+            <li>
+              <CheckIcon />
+              <span>
+                <strong>~2 KB and deferred</strong> so the page can keep loading
+              </span>
+            </li>
+          </ul>
+          <Link className="mk-text-link" href="/docs/privacy">
+            Read the privacy details <ArrowIcon />
+          </Link>
+        </Reveal>
+      </section>
+
+      <section className="mk-stats-band" aria-label="Revtrail facts">
+        <div className="mk-wrap mk-stats-grid">
+          <Stat value={2} prefix="~" suffix=" KB" label="gzipped browser script" />
+          <Stat value={0} label="analytics cookies" />
+          <Stat value={0} label="IP addresses stored in analytics" />
+          <Stat value={13} label="MCP tools" />
         </div>
       </section>
 
-      <section className="closing-section section-wrap">
-        <div>
-          <h2>Start with the numbers that matter.</h2>
-          <p>Add your first site and see what it’s doing.</p>
+      <section
+        className="mk-section mk-wrap mk-pricing"
+        id="pricing"
+        aria-labelledby="pricing-title"
+      >
+        <Reveal className="mk-section-heading">
+          <h2 id="pricing-title">Simple plans that scale with your traffic</h2>
+          <p>All current features on every plan. Choose a monthly limit that fits.</p>
+        </Reveal>
+        <div className="mk-plan-grid">
+          {planCatalog.map((plan) => (
+            <article
+              className={`mk-plan-card${plan.id === "starter" ? " mk-plan-featured" : ""}`}
+              key={plan.id}
+            >
+              {plan.id === "starter" ? <span className="mk-plan-badge">Most popular</span> : null}
+              <h3>{plan.name}</h3>
+              <p className="mk-plan-description">
+                {plan.id === "free"
+                  ? "For getting started"
+                  : plan.id === "starter"
+                    ? "For growing sites"
+                    : "For busy products"}
+              </p>
+              <p className="mk-plan-price">
+                <strong>${plan.monthlyPriceUsd}</strong>
+                <span>/ month</span>
+              </p>
+              <ul className="mk-plan-limits">
+                <li>
+                  <CheckIcon /> {formatNumber(plan.eventsPerMonth)} events per month
+                </li>
+                <li>
+                  <CheckIcon /> {plan.siteLimit} {plan.siteLimit === 1 ? "site" : "sites"}
+                </li>
+                <li>
+                  <CheckIcon /> All current features
+                </li>
+              </ul>
+              <Link
+                className={
+                  plan.id === "starter"
+                    ? "mk-button mk-button-primary"
+                    : "mk-button mk-button-secondary"
+                }
+                href="/signup"
+              >
+                Start with {plan.name}
+              </Link>
+            </article>
+          ))}
         </div>
-        <Link className="button" href="/signup">
-          Start free
-        </Link>
+        <p className="mk-pricing-note">Monthly billing · event and site limits scale by plan</p>
+      </section>
+
+      <section className="mk-section mk-wrap mk-faq" aria-labelledby="faq-title">
+        <Reveal className="mk-faq-heading">
+          <div>
+            <h2 id="faq-title">Questions, answered</h2>
+            <p>Clear details about tracking, revenue, and getting started.</p>
+          </div>
+          <Link className="mk-text-link" href="/docs/faq">
+            Visit the help docs <ArrowIcon />
+          </Link>
+        </Reveal>
+        <FAQAccordion items={faqs} />
+      </section>
+
+      <section className="mk-wrap mk-final-cta" aria-labelledby="final-title">
+        <div className="mk-final-pattern" aria-hidden="true" />
+        <Reveal className="mk-final-content">
+          <h2 id="final-title">Start tracking in 2 minutes</h2>
+          <p>Free up to 10K events a month. Add one tag and see what happens next.</p>
+          <div className="mk-actions">
+            <Link className="mk-button mk-button-light" href="/signup">
+              Start free <ArrowIcon />
+            </Link>
+            <Link className="mk-button mk-button-dark-outline" href="/demo">
+              Explore the live demo
+            </Link>
+          </div>
+        </Reveal>
       </section>
     </main>
   );
 }
 
-function formatPlanPrice(price: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0,
-  }).format(price);
+function Stat({
+  value,
+  prefix,
+  suffix,
+  label,
+}: {
+  value: number;
+  prefix?: string;
+  suffix?: string;
+  label: string;
+}) {
+  return (
+    <Reveal className="mk-stat">
+      <strong>
+        <AnimatedNumber
+          value={value}
+          {...(prefix ? { prefix } : {})}
+          {...(suffix ? { suffix } : {})}
+        />
+      </strong>
+      <span>{label}</span>
+    </Reveal>
+  );
 }
 
-function formatPlanLimit(value: number): string {
-  if (value >= 1_000_000 && value % 1_000_000 === 0) return `${value / 1_000_000}M`;
-  if (value >= 1_000 && value % 1_000 === 0) return `${value / 1_000}K`;
+function RevenueMiniCard() {
+  const sources = marketingSampleData.revenueBySource.slice(0, 4);
+  const leadingSource = sources[0];
+  if (!leadingSource) return null;
+  const maximumRevenue = Math.max(...sources.map((source) => source.sevenDayRevenue));
+  return (
+    <div className="mk-revenue-mini">
+      <div className="mk-mini-head">
+        <span>Revenue by source</span>
+        <b>{marketingSampleData.periods.revenue}</b>
+      </div>
+      <div className="mk-mini-total">
+        <strong>{formatSampleCurrency(leadingSource.sevenDayRevenue)}</strong>
+        <span>{leadingSource.sevenDayCustomers} customers</span>
+      </div>
+      <div className="mk-mini-bars" aria-hidden="true">
+        {sources.map((source, index) => (
+          <i
+            key={source.name}
+            style={{
+              height: `${(source.sevenDayRevenue / maximumRevenue) * 68}%`,
+              opacity: 1 - index * 0.14,
+            }}
+          />
+        ))}
+      </div>
+      <div className="mk-mini-labels">
+        {sources.map((source) => (
+          <span key={source.name}>{source.name}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function formatNumber(value: number) {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
-function OverviewPreview() {
+function ArrowIcon() {
   return (
-    <figure className="overview-figure" aria-labelledby="overview-caption">
-      <div className="overview-window">
-        <div className="overview-topbar">
-          <div className="overview-title">
-            <span className="overview-mark">
-              <TrailMiniIcon />
-            </span>
-            <span>Overview</span>
-          </div>
-          <span className="sample-label">Sample data</span>
-        </div>
-        <section className="overview-nav" aria-label="Sample dashboard pages">
-          <span aria-current="page">Overview</span>
-          <span>Realtime</span>
-          <span>Sources</span>
-          <span>Events</span>
-          <span>Settings</span>
-        </section>
-        <div className="overview-content">
-          <div className="overview-controls">
-            <span>example.com</span>
-            <span>
-              Last 7 days <ChevronIcon />
-            </span>
-          </div>
-          <div className="overview-stats">
-            <PreviewStat label="Visitors" value="1,284" detail="Unique visitors" />
-            <PreviewStat label="Pageviews" value="2,910" detail="Across 7 days" />
-            <PreviewStat label="Custom events" value="632" detail="Events received" />
-          </div>
-          <div className="overview-lower">
-            <div className="preview-panel pageviews-panel">
-              <div className="preview-panel-heading">
-                <strong>Pageviews over time</strong>
-                <span>Each day</span>
-              </div>
-              <svg
-                className="preview-chart"
-                viewBox="0 0 430 118"
-                role="img"
-                aria-labelledby="chart-title chart-description"
-              >
-                <title id="chart-title">Sample pageviews over seven days</title>
-                <desc id="chart-description">
-                  An illustrative line chart showing pageviews moving up and down across the week.
-                </desc>
-                <path d="M0 94H430M0 58H430M0 22H430" className="chart-gridline" />
-                <path
-                  d="M8 82C33 78 34 60 61 66S97 82 119 61 155 52 176 58 210 71 235 45 269 50 291 40 328 56 349 34 386 41 422 20V110H8Z"
-                  className="chart-area"
-                />
-                <path
-                  d="M8 82C33 78 34 60 61 66S97 82 119 61 155 52 176 58 210 71 235 45 269 50 291 40 328 56 349 34 386 41 422 20"
-                  className="chart-line"
-                />
-                <circle cx="422" cy="20" r="4" className="chart-point" />
-              </svg>
-              <div className="chart-days">
-                <span>Mon</span>
-                <span>Tue</span>
-                <span>Wed</span>
-                <span>Thu</span>
-                <span>Fri</span>
-                <span>Sat</span>
-                <span>Sun</span>
-              </div>
-            </div>
-            <div className="preview-panel source-panel">
-              <div className="preview-panel-heading">
-                <strong>Top sources</strong>
-                <span>Visits</span>
-              </div>
-              <SourceLine label="Direct" value="428" width="82%" />
-              <SourceLine label="Search" value="316" width="63%" />
-              <SourceLine label="AI assistants" value="142" width="34%" />
-            </div>
-          </div>
-        </div>
-      </div>
-      <figcaption id="overview-caption">
-        A small preview of the Revtrail Overview. Numbers shown are sample data.
-      </figcaption>
-    </figure>
-  );
-}
-
-function PreviewStat({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div className="preview-stat">
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small>{detail}</small>
-    </div>
-  );
-}
-
-function SourceLine({ label, value, width }: { label: string; value: string; width: string }) {
-  return (
-    <div className="source-line">
-      <div>
-        <span>{label}</span>
-        <strong>{value}</strong>
-      </div>
-      <span className="source-track">
-        <span style={{ width }} />
-      </span>
-    </div>
-  );
-}
-
-function PricingCard({
-  name,
-  price,
-  events,
-  sites,
-  featured = false,
-}: {
-  name: string;
-  price: string;
-  events: string;
-  sites: string;
-  featured?: boolean;
-}) {
-  return (
-    <article className={`pricing-card${featured ? " pricing-card-featured" : ""}`}>
-      <div className="pricing-card-top">
-        <h3>{name}</h3>
-        {featured ? <span className="plan-note">Early access</span> : null}
-      </div>
-      <p className="price">
-        <strong>{price}</strong>
-        <span>/ month</span>
-      </p>
-      <p className="plan-capacity">
-        {events}
-        <br />
-        {sites}
-      </p>
-      <ul>
-        <li>
-          <CheckIcon />
-          All available features
-        </li>
-        <li>
-          <CheckIcon />
-          Monthly event allowance
-        </li>
-      </ul>
-      <Link className={featured ? "button" : "button button-outline"} href="/signup">
-        Start free
-      </Link>
-    </article>
-  );
-}
-
-function FeatureIcon({ kind }: { kind: string }) {
-  const common = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.7,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  return (
-    <svg className="feature-icon" viewBox="0 0 28 28" aria-hidden="true" {...common}>
-      {kind === "overview" ? (
-        <>
-          <rect x="4" y="4" width="8" height="8" rx="1.5" />
-          <rect x="16" y="4" width="8" height="5" rx="1.5" />
-          <rect x="16" y="13" width="8" height="11" rx="1.5" />
-          <rect x="4" y="16" width="8" height="8" rx="1.5" />
-        </>
-      ) : null}
-      {kind === "realtime" ? (
-        <>
-          <path d="M3 14h5l3-7 5 14 3-7h6" />
-          <circle cx="14" cy="14" r="11" />
-        </>
-      ) : null}
-      {kind === "sources" ? (
-        <>
-          <circle cx="14" cy="7" r="3" />
-          <circle cx="7" cy="20" r="3" />
-          <circle cx="21" cy="20" r="3" />
-          <path d="m12.5 9.6-4 7.8m7-7.8 4 7.8M10 20h8" />
-        </>
-      ) : null}
-      {kind === "events" ? (
-        <>
-          <path d="M6 5h16M6 14h16M6 23h16" />
-          <circle cx="10" cy="5" r="2.5" fill="var(--m-bg)" />
-          <circle cx="18" cy="14" r="2.5" fill="var(--m-bg)" />
-          <circle cx="13" cy="23" r="2.5" fill="var(--m-bg)" />
-        </>
-      ) : null}
-      {kind === "context" ? (
-        <>
-          <path d="M14 24s8-7.4 8-13a8 8 0 1 0-16 0c0 5.6 8 13 8 13Z" />
-          <circle cx="14" cy="11" r="2.6" />
-        </>
-      ) : null}
-      {kind === "install" ? (
-        <>
-          <path d="M14 3v14m-5-5 5 5 5-5" />
-          <path d="M5 18v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4" />
-        </>
-      ) : null}
-      {kind === "revenue" ? (
-        <>
-          <circle cx="14" cy="14" r="10" />
-          <path d="M17 9.5c-.7-.8-1.7-1.2-3-1.2-1.8 0-3 .9-3 2.2 0 3.4 6 .9 6 4.6 0 1.4-1.3 2.4-3.2 2.4-1.5 0-2.8-.5-3.5-1.5M14 6v2.3m0 11.4V22" />
-        </>
-      ) : null}
-      {kind === "agents" ? (
-        <>
-          <circle cx="14" cy="6" r="3" />
-          <circle cx="7" cy="21" r="3" />
-          <circle cx="21" cy="21" r="3" />
-          <path d="m12.8 8.7-4.5 9.6m7-9.6 4.5 9.6M10 21h8" />
-        </>
-      ) : null}
-    </svg>
-  );
-}
-
-function TrailMiniIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path
-        d="M4 15.5 9.8 4l6.2 11.5"
+        d="M3.25 8h9.5M8.5 3.75 12.75 8 8.5 12.25"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="4" cy="15.5" r="2" fill="currentColor" />
-      <circle cx="9.8" cy="4" r="2" fill="currentColor" />
-      <circle cx="16" cy="15.5" r="2" fill="currentColor" />
     </svg>
   );
 }
 
 function CheckIcon() {
   return (
-    <svg className="check-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path
-        d="m4 9.3 3.2 3.2L14 5.8"
+        d="m3.4 8.2 2.7 2.7 6.5-6.1"
         stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ArrowIcon() {
-  return (
-    <svg className="arrow-icon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <path
-        d="M3.5 9h10m-4-4 4 4-4 4"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg className="chevron-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="m4 6 4 4 4-4"
-        stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="1.65"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
