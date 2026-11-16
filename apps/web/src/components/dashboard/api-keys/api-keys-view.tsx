@@ -1,9 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import type { ApiKeyActionState } from "@/app/dashboard/account/api-keys/actions";
 import { createApiKeyAction, revokeApiKeyAction } from "@/app/dashboard/account/api-keys/actions";
+import {
+  Badge,
+  Button,
+  CodeTabs,
+  CopyField,
+  Field,
+  Form,
+  IconTile,
+  Inner,
+  Input,
+  KeyIcon,
+  Notice,
+  Row,
+  Rows,
+  Section,
+  Select,
+  SettingsStack,
+  useToast,
+} from "@/components/dashboard/ui";
 import styles from "./api-keys-view.module.css";
 
 type SiteOption = { id: string; name: string; domain: string };
@@ -35,11 +54,18 @@ export function ApiKeysView({
   const [siteMode, setSiteMode] = useState<"all" | "selected">("all");
   const [selectedSites, setSelectedSites] = useState<string[]>([]);
   const [pendingId, setPendingId] = useState("");
-  const [notice, setNotice] = useState("");
+  const [confirmId, setConfirmId] = useState("");
+  const [revokeError, setRevokeError] = useState("");
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const toast = useToast();
 
   const created = state.created;
+  const createdId = created?.id;
+  useEffect(() => {
+    if (createdId) toast("API key created");
+  }, [createdId, toast]);
+
   const claudeCommand = created
     ? `claude mcp add --transport http revtrail ${appUrl}/api/mcp --header "Authorization: Bearer ${created.key}"`
     : "";
@@ -64,17 +90,17 @@ export function ApiKeysView({
     );
   }
 
-  function revoke(id: string, name: string) {
-    if (!window.confirm(`Revoke “${name}”? MCP clients using this key will stop working.`)) return;
+  function revoke(id: string) {
     setPendingId(id);
-    setNotice("");
+    setRevokeError("");
     startTransition(async () => {
       try {
         const result = await revokeApiKeyAction(id);
-        setNotice(result.revoked ? "API key revoked." : "This API key was already revoked.");
+        toast(result.revoked ? "API key revoked" : "This API key was already revoked");
+        setConfirmId("");
         router.refresh();
       } catch {
-        setNotice("Could not revoke this key. Reload the page and try again.");
+        setRevokeError("Could not revoke this key. Reload the page and try again.");
       } finally {
         setPendingId("");
       }
@@ -82,250 +108,221 @@ export function ApiKeysView({
   }
 
   return (
-    <div className="account-layout">
-      <section className="dashboard-card account-section">
-        <div className="account-section-header">
-          <h2>Create an API key</h2>
-          <p>
-            Use a key to connect Claude Code, Cursor, or another MCP client to your Revtrail data.
-          </p>
-        </div>
-        <form action={createAction} className={styles.keyForm}>
-          <div className={styles.keyFormGrid}>
-            <div className="dashboard-field">
-              <label htmlFor="api-key-name">Key name</label>
-              <input
-                id="api-key-name"
-                className="dashboard-input"
-                name="name"
-                maxLength={80}
-                placeholder="Claude Code on my laptop"
-                required
-              />
-            </div>
-            <div className="dashboard-field">
-              <label htmlFor="api-key-scope">Permission</label>
-              <select
-                id="api-key-scope"
-                className="dashboard-input"
-                name="scope"
-                defaultValue="read"
+    <SettingsStack>
+      <Form action={createAction}>
+        <Section
+          index={0}
+          title="Create an API key"
+          description="Use a key to connect Claude Code, Cursor, or another MCP client to your Revtrail data."
+          foot={
+            <>
+              <span>New keys are read only unless you choose read and write.</span>
+              <Button
+                type="submit"
+                loading={creating}
+                disabled={siteMode === "selected" && selectedSites.length === 0}
               >
-                <option value="read">Read only</option>
-                <option value="write">Read and write</option>
-              </select>
+                {creating ? "Creating key…" : "Create API key"}
+              </Button>
+            </>
+          }
+        >
+          <div className={styles.form}>
+            <div className={styles.twoUp}>
+              <Field label="Key name" htmlFor="api-key-name">
+                <Input
+                  id="api-key-name"
+                  name="name"
+                  maxLength={80}
+                  placeholder="Claude Code on my laptop"
+                  required
+                />
+              </Field>
+              <Field label="Permission" htmlFor="api-key-scope">
+                <Select id="api-key-scope" name="scope" defaultValue="read">
+                  <option value="read">Read only</option>
+                  <option value="write">Read and write</option>
+                </Select>
+              </Field>
             </div>
-          </div>
 
-          <fieldset className={styles.siteChoices}>
-            <legend>Site access</legend>
-            <label className={styles.radioRow}>
-              <input
-                type="radio"
-                name="siteMode"
-                value="all"
-                checked={siteMode === "all"}
-                onChange={() => setSiteMode("all")}
-              />
-              <span>All current and future sites</span>
-            </label>
-            <label className={styles.radioRow}>
-              <input
-                type="radio"
-                name="siteMode"
-                value="selected"
-                checked={siteMode === "selected"}
-                onChange={() => setSiteMode("selected")}
-              />
-              <span>Only selected sites</span>
-            </label>
-          </fieldset>
-
-          {siteMode === "selected" &&
-            (sites.length > 0 ? (
-              <div className={styles.siteOptionList}>
-                {sites.map((site) => (
-                  <label className={styles.siteOption} key={site.id}>
-                    <input
-                      type="checkbox"
-                      name="siteId"
-                      value={site.id}
-                      checked={selectedSites.includes(site.id)}
-                      onChange={() => toggleSite(site.id)}
-                    />
-                    <span>
-                      <strong>{site.name}</strong>
-                      <small>{site.domain}</small>
-                    </span>
-                  </label>
-                ))}
+            <fieldset className={styles.access}>
+              <legend>Site access</legend>
+              <div className={styles.choices}>
+                <label className={styles.choice} data-checked={siteMode === "all"}>
+                  <input
+                    type="radio"
+                    name="siteMode"
+                    value="all"
+                    checked={siteMode === "all"}
+                    onChange={() => setSiteMode("all")}
+                  />
+                  <span>
+                    <strong>All sites</strong>
+                    <small>Current and future sites</small>
+                  </span>
+                </label>
+                <label className={styles.choice} data-checked={siteMode === "selected"}>
+                  <input
+                    type="radio"
+                    name="siteMode"
+                    value="selected"
+                    checked={siteMode === "selected"}
+                    onChange={() => setSiteMode("selected")}
+                  />
+                  <span>
+                    <strong>Only selected sites</strong>
+                    <small>Pick the sites this key can read</small>
+                  </span>
+                </label>
               </div>
-            ) : (
-              <p className="dashboard-help">You do not have any sites to select yet.</p>
-            ))}
+            </fieldset>
 
-          {state.error && (
-            <p className="dashboard-error" role="alert">
-              {state.error}
-            </p>
-          )}
-          <div className="account-form-actions">
-            <button
-              className="dashboard-button"
-              type="submit"
-              disabled={creating || (siteMode === "selected" && selectedSites.length === 0)}
-            >
-              {creating ? "Creating key…" : "Create API key"}
-            </button>
-            <p className="dashboard-help">
-              New keys are read only unless you choose read and write.
-            </p>
+            {siteMode === "selected" &&
+              (sites.length > 0 ? (
+                <div className={styles.siteOptions}>
+                  {sites.map((site) => (
+                    <label className={styles.siteOption} key={site.id}>
+                      <input
+                        type="checkbox"
+                        name="siteId"
+                        value={site.id}
+                        checked={selectedSites.includes(site.id)}
+                        onChange={() => toggleSite(site.id)}
+                      />
+                      <span>
+                        <strong>{site.name}</strong>
+                        <small>{site.domain}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <Notice tone="info">You do not have any sites to select yet.</Notice>
+              ))}
+
+            {state.error && <Notice tone="danger">{state.error}</Notice>}
           </div>
-        </form>
+        </Section>
+      </Form>
 
-        {created && (
-          <section className={styles.issuedKey} aria-labelledby="issued-key-heading">
-            <div>
-              <h3 className={styles.issuedHeading} id="issued-key-heading">
-                Your key is ready
-              </h3>
-              <p>Copy the key and configuration now. The secret is shown only after creation.</p>
+      {created && (
+        <Section
+          index={0}
+          titleId="issued-key-heading"
+          title="Your key is ready"
+          description="Copy the key and configuration now. The secret is shown only after creation."
+          plain
+        >
+          <Inner>
+            <div className={styles.issued}>
+              <CopyField value={created.key} label="API key" />
+              <CodeTabs
+                label="Client configuration"
+                copyLabel="Copy configuration"
+                tabs={[
+                  { value: "claude", label: "Claude Code", code: claudeCommand },
+                  { value: "cursor", label: "Cursor · mcp.json", code: cursorConfig },
+                ]}
+              />
             </div>
-            <CopyValue value={created.key} label="Copy key" />
-            <div className={styles.configGrid}>
-              <ConfigBlock title="Claude Code" value={claudeCommand} />
-              <ConfigBlock title="Cursor · mcp.json" value={cursorConfig} />
-            </div>
-          </section>
-        )}
-      </section>
+          </Inner>
+        </Section>
+      )}
 
-      <section className="dashboard-card account-section">
-        <div className="account-section-header">
-          <h2>Your API keys</h2>
-          <p>Keys are stored as hashes. Revoke a key as soon as you no longer need it.</p>
-        </div>
+      <Section
+        index={1}
+        title="Your API keys"
+        description="Keys are stored as hashes. Revoke a key as soon as you no longer need it."
+      >
         {keys.length > 0 ? (
-          <div className={styles.keyList}>
-            {keys.map((key) => (
-              <div
-                className={`${styles.keyRow}${key.revokedAt ? ` ${styles.revoked}` : ""}`}
-                key={key.id}
-              >
-                <div className={styles.keyIdentity}>
-                  <strong>{key.name}</strong>
-                  <code>{key.prefix}…</code>
-                </div>
-                <div className={styles.keyDetails}>
-                  <strong>{key.scope === "read" ? "Read only" : "Read and write"}</strong>
-                  <span>Created {formatDate(key.createdAt)}</span>
-                  <span>
-                    {key.lastUsedAt ? `Last used ${formatDate(key.lastUsedAt)}` : "Never used"}
-                  </span>
-                  {key.revokedAt && (
-                    <span className={styles.revokedBadge}>Revoked {formatDate(key.revokedAt)}</span>
-                  )}
-                </div>
-                <div className={styles.keySites}>
-                  <strong>{key.siteScope}</strong>
-                  <span>
-                    {key.sites.length > 0
-                      ? key.sites.map(({ name, domain }) => `${name} · ${domain}`).join(", ")
-                      : "No sites available"}
-                  </span>
-                </div>
-                <div className={styles.keyActions}>
-                  {!key.revokedAt && (
-                    <button
-                      className={`dashboard-button dashboard-button-secondary ${styles.dangerButton}`}
-                      type="button"
-                      disabled={isPending && pendingId === key.id}
-                      onClick={() => revoke(key.id, key.name)}
-                    >
-                      {isPending && pendingId === key.id ? "Revoking…" : "Revoke"}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+          <Rows>
+            {keys.map((key) => {
+              const busy = isPending && pendingId === key.id;
+              return (
+                <Row
+                  key={key.id}
+                  lead={
+                    <IconTile>
+                      <KeyIcon />
+                    </IconTile>
+                  }
+                  title={
+                    <span className={styles.keyTitle} data-revoked={Boolean(key.revokedAt)}>
+                      <span className={styles.keyName}>{key.name}</span>
+                      <Badge tone={key.revokedAt ? "danger" : "neutral"}>
+                        {key.revokedAt
+                          ? `Revoked ${formatDate(key.revokedAt)}`
+                          : key.scope === "read"
+                            ? "Read only"
+                            : "Read and write"}
+                      </Badge>
+                    </span>
+                  }
+                  meta={
+                    <span className={styles.meta}>
+                      <code>{key.prefix}…</code>
+                      <span>{key.siteScope}</span>
+                      <span>Created {formatDate(key.createdAt)}</span>
+                      <span>
+                        {key.lastUsedAt ? `Last used ${formatDate(key.lastUsedAt)}` : "Never used"}
+                      </span>
+                    </span>
+                  }
+                  actions={
+                    key.revokedAt ? null : confirmId === key.id ? (
+                      <>
+                        <Button variant="ghost" small onClick={() => setConfirmId("")}>
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="danger"
+                          small
+                          loading={busy}
+                          onClick={() => revoke(key.id)}
+                          aria-label={`Confirm revoking ${key.name}`}
+                        >
+                          {busy ? "Revoking…" : "Confirm revoke"}
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        small
+                        onClick={() => {
+                          setRevokeError("");
+                          setConfirmId(key.id);
+                        }}
+                      >
+                        Revoke
+                      </Button>
+                    )
+                  }
+                />
+              );
+            })}
+          </Rows>
         ) : (
-          <p className={styles.emptyKeys}>
-            No API keys yet. Create a read-only key to connect an MCP client.
+          <div className={styles.empty}>
+            <span className={styles.emptyIcon}>
+              <KeyIcon />
+            </span>
+            <strong>No API keys yet</strong>
+            <span>Create a read-only key to connect an MCP client.</span>
+          </div>
+        )}
+        {confirmId && (
+          <p className={styles.confirmHint}>
+            MCP clients using this key will stop working as soon as you revoke it.
           </p>
         )}
-        <p className={styles.statusMessage} role="status">
-          {notice}
-        </p>
-      </section>
-    </div>
-  );
-}
-
-function CopyValue({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  const [copyMessage, setCopyMessage] = useState("");
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopyMessage("");
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-      setCopyMessage("Clipboard access is blocked. Select and copy the key manually.");
-    }
-  }
-
-  return (
-    <>
-      <div className={styles.keyValue}>
-        <code>{value}</code>
-        <button className={styles.copyButton} type="button" onClick={copy}>
-          {copied ? "Copied" : label}
-        </button>
-      </div>
-      {copyMessage && (
-        <p className={styles.copyError} role="status">
-          {copyMessage}
-        </p>
-      )}
-    </>
-  );
-}
-
-function ConfigBlock({ title, value }: { title: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  const [copyMessage, setCopyMessage] = useState("");
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopyMessage("");
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-      setCopyMessage("Clipboard access is blocked. Select and copy the configuration manually.");
-    }
-  }
-
-  return (
-    <div className={styles.configBlock}>
-      <strong>{title}</strong>
-      <pre className={styles.configCode}>
-        <code>{value}</code>
-      </pre>
-      <button className={styles.copyButton} type="button" onClick={copy}>
-        {copied ? "Copied" : "Copy configuration"}
-      </button>
-      {copyMessage && (
-        <p className={styles.copyError} role="status">
-          {copyMessage}
-        </p>
-      )}
-    </div>
+        {revokeError && (
+          <div className={styles.confirmHint}>
+            <Notice tone="danger">{revokeError}</Notice>
+          </div>
+        )}
+      </Section>
+    </SettingsStack>
   );
 }
 
