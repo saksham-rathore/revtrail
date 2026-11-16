@@ -1,6 +1,26 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:is([data-theme="dark"] *));
+
 @theme inline {
+  --color-sidebar: var(--sidebar);
+  --color-card-inner: var(--card-inner);
+  --color-card-border: var(--card-border);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-bar-pages: var(--bar-pages);
+  --color-bar-sources: var(--bar-sources);
+  --color-bar-events: var(--bar-events);
+  --color-bar-neutral: var(--bar-neutral);
+  --color-chart-line: var(--chart-line);
+  --color-chart-fill-from: var(--chart-fill-from);
+  --color-chart-fill-to: var(--chart-fill-to);
+  --color-marker-money: var(--marker-money);
+  --color-marker-now: var(--marker-now);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -15,21 +35,164 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
+  --animate-orbit: orbit calc(var(--duration) * 1s) linear infinite;
+  @keyframes orbit {
+    0% {
+      transform: rotate(calc(var(--angle) * 1deg)) translateY(calc(var(--radius) * 1px))
+        rotate(calc(var(--angle) * -1deg));
+    }
+    100% {
+      transform: rotate(calc(var(--angle) * 1deg + 360deg)) translateY(calc(var(--radius) * 1px))
+        rotate(calc((var(--angle) * -1deg) - 360deg));
+    }
+  }
 }
 
-:root {
-  --background: #ffffff;
-  --foreground: #18181b;
-  --card: #ffffff;
-  --card-foreground: #18181b;
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --ring: #a1a1aa;
-  --radius: 0.625rem;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #fafafa;
+  --sidebar: #ffffff;
+  --card: #f4f4f5;
+  --card-inner: #ffffff;
+  --card-border: #e7e7e9;
+  --foreground: #0a0a0a;
+  --muted-foreground: #6b6b70;
+  --faint: #929298;
+  --accent: #2563eb;
+  --accent-foreground: #ffffff;
+  --success: #15803d;
+  --danger: #dc2626;
+  --warning: #cb8a31;
+  --bar-pages: #dce6f5;
+  --bar-sources: #f3e1db;
+  --bar-events: #ddf0e5;
+  --bar-neutral: #eeeeef;
+  --chart-line: #2563eb;
+  --chart-fill-from: rgb(37 99 235 / 18%);
+  --chart-fill-to: transparent;
+  --marker-money: #16a34a;
+  --marker-money-inner: #dcfce7;
+  --money-fill: #dcfce7;
+  --money-glyph: #166534;
+  --marker-now: #8b5cf6;
+  --live-ellipse: #22c55e;
+  --ring: #2563eb;
+  --radius-outer: 16px;
+  --radius-inner: 12px;
+  --radius-row: 8px;
+  --shadow-card: 0 5px 18px rgb(10 10 10 / 3%);
+  --tab-active-bg: var(--card-inner);
+  --tab-active-border: var(--card-border);
+  --tab-active-shadow: var(--shadow-card);
+  --shadow-popover: 0 12px 28px rgb(10 10 10 / 13%);
+  --font-kpi: 32px;
+  --font-row: 12px;
+  --font-label: 12px;
+  --surface-hover: #eeeeef;
+  --surface-selected: #e7e7e9;
+  --overlay: #0009;
+  --chart-grid: #e5e7eb;
+  --chart-area: rgb(37 99 235 / 18%);
+  --positive-soft: #ecfdf3;
+  --negative-soft: #fef2f2;
+  --info-soft: #eff6ff;
+  --info-ink: #1d4ed8;
+  --teal: #0f766e;
+  --teal-soft: #ccfbf1;
+  --skeleton: #f1f4f8;
+  --skeleton-highlight: #f8fafc;
+  --warning-soft: #fff7ed;
+  --warning-ink: #92400e;
+  --shell-border: #ededed;
+  --shell-soft-border: #f1f1f1;
+  --shell-hover: #f7f7f7;
+  --shell-subtle: #f8fafc;
+  --shell-muted: #525252;
+  --shell-accent-hover: #1d4ed8;
+  --shell-accent-soft: #eff6ff;
+  --shell-danger-soft: #fef2f2;
+  --card-foreground: var(--foreground);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --muted: var(--card);
+  --border: var(--card-border);
+  --input: var(--card-border);
+  --extra-color-0: #f4f4f5;
+  --extra-color-1: #f4f4f5;
+  --extra-color-2: #9a39ee;
+  --extra-color-3: #bbf7d0;
+  --extra-color-4: #6b6b70;
+  --extra-color-5: #6b6b70;
+  --extra-color-6: #f87171;
+  --extra-color-7: #6b6b70;
+  --radius: var(--radius-inner);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #171717;
+  --sidebar: #171717;
+  --card: #202020;
+  --card-inner: #171717;
+  --card-border: #2a2a2a;
+  --foreground: #f5f5f5;
+  --muted-foreground: #aaa;
+  --faint: #999;
+  --accent: #3b82f6;
+  --accent-foreground: #fff;
+  --success: #00d890;
+  --danger: #ff5964;
+  --warning: #cb8a31;
+  --bar-pages: #293a4e;
+  --bar-sources: #402c2a;
+  --bar-events: #1f3a2e;
+  --bar-neutral: #303030;
+  --chart-line: #3b82f6;
+  --chart-fill-from: #2563eb;
+  --chart-fill-to: #38bdf8;
+  --marker-money: #10b981;
+  --marker-money-inner: #064e3b;
+  --marker-now: #9f7aea;
+  --live-ellipse: #00d890;
+  --ring: #3b82f6;
+  --surface-hover: #242424;
+  --surface-selected: #333;
+  --overlay: #0009;
+  --chart-grid: #3a3a3a;
+  --chart-area: rgb(37 99 235 / 18%);
+  --money-fill: #064e3b;
+  --money-glyph: #ecfdf5;
+  --positive-soft: #123b2b;
+  --negative-soft: #431f23;
+  --info-soft: #172b46;
+  --info-ink: #93c5fd;
+  --teal: #5eead4;
+  --teal-soft: #134e4a;
+  --skeleton: #242a32;
+  --skeleton-highlight: #303943;
+  --warning-soft: #3d2d17;
+  --warning-ink: #fcd34d;
+  --shell-border: #2a2a2a;
+  --shell-soft-border: #252525;
+  --shell-hover: #242424;
+  --shell-subtle: #20242a;
+  --shell-muted: var(--muted-foreground);
+  --shell-accent-hover: #60a5fa;
+  --shell-accent-soft: #172b46;
+  --shell-danger-soft: #431f23;
+  --shadow-card: none;
+  --tab-active-bg: var(--surface-selected);
+  --tab-active-border: var(--surface-selected);
+  --tab-active-shadow: none;
+  --shadow-popover: 0 12px 28px rgb(0 0 0 / 30%);
+  --extra-color-0: #172554;
+  --extra-color-1: #202d40;
+  --extra-color-2: #9a39ee;
+  --extra-color-3: #bbf7d0;
+  --extra-color-4: #e9c6ff;
+  --extra-color-5: #f1f4f8;
+  --extra-color-6: #f87171;
+  --extra-color-7: #f8fbff;
 }
 
 * {
@@ -42,4 +205,26 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    fill 200ms ease,
+    stroke 200ms ease;
+}
+html.theme-transition.theme-transition-ready *,
+html.theme-transition.theme-transition-ready *::before,
+html.theme-transition.theme-transition-ready *::after {
+  transition-duration: 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transition *,
+  html.theme-transition *::before,
+  html.theme-transition *::after {
+    transition-duration: 0ms;
+  }
 }
