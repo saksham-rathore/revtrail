@@ -1,10 +1,15 @@
 "use client";
 
+import NumberFlow, { usePrefersReducedMotion } from "@number-flow/react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { formatMoney } from "@/components/dashboard/sources/format";
+import { Badge, BarList, Columns, Panel, SourceIcon } from "@/components/dashboard/ui";
 import { flagEmoji } from "@/lib/flag-emoji";
-import type { RealtimeSnapshot } from "@/lib/queries/realtime";
+import type { RealtimeEventType, RealtimeSnapshot } from "@/lib/queries/realtime";
+import { RealtimeMap } from "./realtime-map";
 import styles from "./realtime-view.module.css";
 
 type DashboardSite = { id: string; name: string; domain: string; timezone: string };
@@ -22,10 +27,16 @@ export function RealtimeView({
 }) {
   const [snapshot, setSnapshot] = useState(initialData);
   const [updatedAt, setUpdatedAt] = useState(Date.parse(initialData.updatedAt));
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.parse(initialData.updatedAt));
   const [error, setError] = useState<string | null>(null);
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(() => new Set());
   const knownEventIds = useRef(new Set(initialData.events.map((event) => event.id)));
+  const reduced = usePrefersReducedMotion();
+  const firstRender = useRef(true);
+
+  useEffect(() => {
+    firstRender.current = false;
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -48,6 +59,7 @@ export function RealtimeView({
   }, [apiBasePath]);
 
   useEffect(() => {
+    setNow(Date.now());
     const poll = window.setInterval(() => {
       if (!document.hidden) void refresh();
     }, 5_000);
@@ -65,20 +77,10 @@ export function RealtimeView({
 
   const installHref = `${routeBasePath ?? `/dashboard/${site.id}`}/settings?welcome=1`;
   const quiet = snapshot.events.length === 0;
+  const online = snapshot.onlineVisitors;
 
   return (
     <div className={styles.page}>
-      <div className={styles.pageHeading}>
-        <div>
-          <h2>Live activity</h2>
-          <p>Visitors and events from the last 30 minutes.</p>
-        </div>
-        <div className={styles.connectionStatus} aria-live="polite">
-          <span className={styles.liveDot} />
-          <span>Updated {updatedAgo(updatedAt, now)}</span>
-        </div>
-      </div>
-
       {error && (
         <p className={styles.errorMessage} role="status">
           {error}
@@ -90,8 +92,8 @@ export function RealtimeView({
           <span className={styles.quietGlyph} aria-hidden="true">
             <SignalIcon />
           </span>
-          <div>
-            <h3>No one is here right now</h3>
+          <div className={styles.quietCopy}>
+            <h2>No one is here right now</h2>
             <p>
               Last event:{" "}
               {snapshot.lastEventAt ? (
@@ -112,191 +114,291 @@ export function RealtimeView({
         </section>
       )}
 
-      <section className={styles.activityOverview} aria-label="Current activity">
-        <div className={styles.visitorMetric}>
-          <span className={styles.metricNumber}>{snapshot.onlineVisitors}</span>
-          <div>
-            <h3>{snapshot.onlineVisitors === 1 ? "visitor online" : "visitors online"}</h3>
-            <p>{snapshot.pageviews} pageviews in the last 30 minutes</p>
+      <Panel
+        variant="realtime"
+        order={0}
+        title="Right now"
+        label="Current activity"
+        lead={
+          <span className={styles.livePill}>
+            <span className={styles.liveDot} aria-hidden="true" />
+            Live
+          </span>
+        }
+        end={
+          <span aria-live="polite" className={styles.updated}>
+            Updated {updatedAgo(updatedAt, now)}
+          </span>
+        }
+      >
+        <div className={styles.hero}>
+          <div className={styles.visitorMetric}>
+            <NumberFlow
+              className={styles.metricNumber}
+              value={online}
+              locales="en-US"
+              animated={!reduced}
+              aria-label={`${online} online now`}
+            />
+            <div className={styles.metricCopy}>
+              <h3>{online === 1 ? "visitor online now" : "visitors online now"}</h3>
+              <p>
+                <NumberFlow value={snapshot.pageviews} locales="en-US" animated={!reduced} />{" "}
+                {snapshot.pageviews === 1 ? "pageview" : "pageviews"} in the last 30 minutes
+              </p>
+            </div>
+          </div>
+          <div className={styles.chartWrap}>
+            <div className={styles.chartCaption}>
+              <span>Pageviews per minute</span>
+              <span>Last 30 min</span>
+            </div>
+            <div
+              className={styles.minuteChart}
+              role="img"
+              aria-label="Pageviews per minute over the last 30 minutes"
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={snapshot.pageviewMinutes}
+                  margin={{ top: 6, right: 14, bottom: 0, left: 14 }}
+                  barCategoryGap={3}
+                >
+                  <CartesianGrid
+                    vertical={false}
+                    stroke="var(--chart-grid)"
+                    strokeDasharray="3 4"
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                    interval={4}
+                  />
+                  <YAxis
+                    hide
+                    allowDecimals={false}
+                    domain={[0, (max: number) => Math.max(max, 3)]}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "var(--surface-hover)", radius: 4 }}
+                    content={<MinuteTooltip />}
+                    wrapperStyle={{ outline: "none" }}
+                  />
+                  <Bar
+                    dataKey="count"
+                    fill="var(--accent)"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={14}
+                    isAnimationActive={firstRender.current && !reduced}
+                    animationDuration={400}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
-        <div className={styles.chartWrap}>
-          <div className={styles.chartHeading}>
-            <h3>Pageviews per minute</h3>
-            <span>Last 30 min</span>
-          </div>
-          <div className={styles.minuteChart}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={snapshot.pageviewMinutes}
-                margin={{ top: 8, right: 3, bottom: 0, left: -20 }}
-              >
-                <CartesianGrid vertical={false} stroke="var(--dash-soft-border)" />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: "var(--dash-muted)", fontSize: 10 }}
-                  axisLine={false}
-                  tickLine={false}
-                  interval={5}
-                  minTickGap={14}
-                />
-                <YAxis hide allowDecimals={false} />
-                <Tooltip
-                  cursor={{ fill: "var(--dash-sidebar)" }}
-                  contentStyle={{
-                    background: "var(--dash-panel)",
-                    borderColor: "var(--dash-border)",
-                    borderRadius: 8,
-                    color: "var(--dash-ink)",
-                    fontSize: 12,
-                  }}
-                  formatter={(value) => [Number(value ?? 0), "Pageviews"]}
-                  labelFormatter={(label) => `${label}`}
-                />
-                <Bar
-                  dataKey="count"
-                  fill="var(--dash-accent)"
-                  radius={[3, 3, 0, 0]}
-                  maxBarSize={13}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </section>
+      </Panel>
 
-      <section className={styles.breakdownGrid} aria-label="Live visitor breakdowns">
-        <RankedList
+      <div className={styles.twoUp}>
+        <Panel
+          variant="realtime"
+          order={1}
+          title="Visitors by location"
+          end={
+            snapshot.countries.length ? (
+              <Badge>
+                {snapshot.countries.length}{" "}
+                {snapshot.countries.length === 1 ? "country" : "countries"}
+              </Badge>
+            ) : null
+          }
+          bodyClassName={styles.mapBody}
+        >
+          <RealtimeMap countries={snapshot.countries} />
+        </Panel>
+        <Panel order={2} title="Countries" end={<Columns labels={["Visitors"]} />}>
+          <BarList
+            layout="realtime"
+            kind="pages"
+            empty="Countries will appear as visitors arrive."
+            items={snapshot.countries.map((country) => ({
+              key: country.code,
+              label: country.name,
+              value: country.visitors,
+              icon: (
+                <span className={styles.flag} role="img" aria-label={`${country.name} flag`}>
+                  {flagEmoji(country.code)}
+                </span>
+              ),
+            }))}
+          />
+        </Panel>
+      </div>
+
+      <div className={styles.twoUp}>
+        <Panel
+          variant="realtime"
+          order={3}
           title="Top pages"
-          metric="pageviews"
-          entries={snapshot.topPages.map(({ path, count }) => ({ label: path, count }))}
-        />
-        <RankedList
-          title="Top sources"
-          metric="visitors"
-          entries={snapshot.topSources.map(({ source, visitors }) => ({
-            label: source,
-            count: visitors,
-          }))}
-        />
-        <section className={styles.listSection}>
-          <div className={styles.listHeading}>
-            <h3>Countries</h3>
-            <span>visitors</span>
-          </div>
-          {snapshot.countries.length ? (
-            <ol className={styles.rankedList}>
-              {snapshot.countries.map((country) => (
-                <li key={country.code}>
-                  <span className={styles.countryLabel}>
-                    <span
-                      className={styles.countryFlag}
-                      role="img"
-                      aria-label={`${country.name} flag`}
-                    >
-                      {flagEmoji(country.code)}
-                    </span>
-                    <span className={styles.truncate}>{country.name}</span>
-                  </span>
-                  <span className={styles.rowCount}>{country.visitors}</span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className={styles.listEmpty}>No countries yet</p>
-          )}
-        </section>
-      </section>
+          end={<Columns labels={[{ full: "Pageviews", short: "Views" }]} />}
+        >
+          <BarList
+            layout="realtime"
+            kind="pages"
+            empty="Pages will appear as visitors browse."
+            items={snapshot.topPages.map(({ path, count }) => ({
+              key: path,
+              label: path,
+              value: count,
+            }))}
+          />
+        </Panel>
+        <Panel order={4} title="Sources" end={<Columns labels={["Visitors"]} />}>
+          <BarList
+            layout="realtime"
+            kind="sources"
+            empty="Sources will appear when visitors arrive."
+            items={snapshot.topSources.map(({ source, visitors }) => ({
+              key: source,
+              label: source,
+              value: visitors,
+              icon: <SourceIcon source={source} compact />,
+            }))}
+          />
+        </Panel>
+      </div>
 
-      <section className={styles.feedSection}>
-        <div className={styles.feedHeading}>
-          <h3>Live feed</h3>
+      <Panel
+        variant="realtime"
+        order={5}
+        title="Live feed"
+        end={
           <span>
             {snapshot.events.length
               ? `Latest ${snapshot.events.length} events`
               : "Waiting for activity"}
           </span>
-        </div>
+        }
+        bodyClassName={styles.feedBody}
+      >
         {snapshot.events.length ? (
           <ol className={styles.feedList} aria-live="polite">
-            {snapshot.events.map((event) => (
-              <li
-                className={`${styles.feedRow}${highlightedIds.has(event.id) ? ` ${styles.newEvent}` : ""}`}
-                key={event.id}
-              >
-                <span className={styles.eventTypeIcon} title={event.type}>
-                  <EventTypeIcon type={event.type} />
-                </span>
-                <div className={styles.eventDetails}>
-                  <div className={styles.eventPathLine}>
-                    <span className={styles.eventPath}>{event.path || "/"}</span>
-                    {event.type === "custom" && event.name && (
-                      <span className={styles.eventName}>{event.name}</span>
-                    )}
-                  </div>
-                  <span className={styles.eventDevice}>
-                    <DeviceIcon device={event.device} />
-                    {event.browser || deviceLabel(event.device)}
-                  </span>
-                </div>
-                <span className={styles.eventCountry}>
-                  {event.country ? (
-                    <span role="img" aria-label={`${countryLabel(event.country)} flag`}>
-                      {flagEmoji(event.country)}
-                    </span>
-                  ) : null}
-                </span>
-                <time
-                  className={styles.eventTime}
-                  dateTime={event.ts}
-                  title={formatExactTime(event.ts, site.timezone)}
+            <AnimatePresence initial={false}>
+              {snapshot.events.map((event) => (
+                <motion.li
+                  key={event.id}
+                  className={styles.feedItem}
+                  initial={reduced ? false : { opacity: 0, height: 0, y: -8 }}
+                  animate={{ opacity: 1, height: "auto", y: 0 }}
+                  transition={{ duration: reduced ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  {relativeTime(Date.parse(event.ts), now)}
-                </time>
-              </li>
-            ))}
+                  <div
+                    className={`${styles.feedRow}${highlightedIds.has(event.id) ? ` ${styles.newEvent}` : ""}`}
+                  >
+                    <span
+                      className={styles.eventTypeIcon}
+                      data-type={event.type}
+                      title={event.type}
+                    >
+                      <EventTypeIcon type={event.type} />
+                    </span>
+                    <div className={styles.eventDetails}>
+                      <div className={styles.eventPathLine}>
+                        <span className={styles.eventPath}>{event.path || "/"}</span>
+                        {event.type === "custom" && event.name && (
+                          <Badge tone="accent">{event.name}</Badge>
+                        )}
+                        {event.type === "revenue" ? (
+                          event.amount !== null ? (
+                            <>
+                              <Badge size="compact" tone={event.amount < 0 ? "danger" : "success"}>
+                                {event.amount < 0 || event.name?.toLowerCase() === "refund"
+                                  ? "Refund"
+                                  : "Payment"}
+                              </Badge>
+                              <strong
+                                className={styles.eventAmount}
+                                data-refund={
+                                  event.amount < 0 ||
+                                  event.name?.toLowerCase() === "refund" ||
+                                  undefined
+                                }
+                              >
+                                {event.amount < 0 ? "−" : "+"}
+                                {formatMoney(Math.abs(event.amount), event.currency)}
+                              </strong>
+                            </>
+                          ) : (
+                            <Badge>{eventTypeLabel(event.type)}</Badge>
+                          )
+                        ) : event.type !== "custom" ? (
+                          <Badge>{eventTypeLabel(event.type)}</Badge>
+                        ) : null}
+                      </div>
+                      <span className={styles.eventDevice}>
+                        <DeviceIcon device={event.device} />
+                        {event.browser || deviceLabel(event.device)}
+                      </span>
+                    </div>
+                    <span className={styles.eventCountry}>
+                      {event.country ? (
+                        <span role="img" aria-label={`${countryLabel(event.country)} flag`}>
+                          {flagEmoji(event.country)}
+                        </span>
+                      ) : null}
+                    </span>
+                    <time
+                      className={styles.eventTime}
+                      dateTime={event.ts}
+                      title={formatExactTime(event.ts, site.timezone)}
+                    >
+                      {relativeTime(Date.parse(event.ts), now)}
+                    </time>
+                  </div>
+                </motion.li>
+              ))}
+            </AnimatePresence>
           </ol>
         ) : (
           <p className={styles.feedEmpty}>
             Events will appear here as visitors browse {site.domain}.
           </p>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }
 
-function RankedList({
-  title,
-  metric,
-  entries,
+function MinuteTooltip({
+  active,
+  label,
+  payload,
 }: {
-  title: string;
-  metric: string;
-  entries: { label: string; count: number }[];
+  active?: boolean;
+  label?: string | number;
+  payload?: Array<{ value?: number | string }>;
 }) {
+  if (!active || !payload?.length) return null;
   return (
-    <section className={styles.listSection}>
-      <div className={styles.listHeading}>
-        <h3>{title}</h3>
-        <span>{metric}</span>
-      </div>
-      {entries.length ? (
-        <ol className={styles.rankedList}>
-          {entries.map((entry) => (
-            <li key={entry.label}>
-              <span className={styles.truncate} title={entry.label}>
-                {entry.label}
-              </span>
-              <span className={styles.rowCount}>{entry.count}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className={styles.listEmpty}>No {title.toLowerCase()} yet</p>
-      )}
-    </section>
+    <div className={styles.chartTooltip}>
+      <strong>{label}</strong>
+      <span>{Number(payload[0]?.value ?? 0)} pageviews</span>
+    </div>
   );
+}
+
+function eventTypeLabel(type: RealtimeEventType): string {
+  const labels: Record<RealtimeEventType, string> = {
+    pageview: "Pageview",
+    custom: "Custom event",
+    engagement: "Engagement",
+    identify: "Identify",
+    revenue: "Revenue",
+    other: "Other",
+  };
+  return labels[type];
 }
 
 function relativeTime(timestamp: number, now: number): string {

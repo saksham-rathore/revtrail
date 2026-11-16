@@ -1,437 +1,448 @@
 .page {
   display: grid;
-  gap: 19px;
-}
-.pageHeading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
   gap: 18px;
 }
-.pageHeading h2 {
-  margin: 0 0 3px;
-  font-size: 24px;
-  font-weight: 640;
-  letter-spacing: -0.04em;
-  line-height: 1.22;
+
+.twoUp {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 18px;
 }
-.pageHeading p {
+
+.twoUp + .twoUp {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.errorMessage {
+  padding: 10px 14px;
   margin: 0;
-  color: var(--dash-muted);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--negative-soft);
+  color: var(--danger);
   font-size: 12px;
 }
-.connectionStatus {
+
+/* Live pill, same family as the shell pill. */
+.livePill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding-top: 6px;
-  color: var(--dash-muted);
-  font-size: 11px;
-  white-space: nowrap;
+  gap: 7px;
+  min-height: 24px;
+  padding: 0 10px;
+  line-height: 1;
+  border: 1px solid var(--money-fill);
+  border-radius: 999px;
+  background: var(--positive-soft);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 560;
 }
+
 .liveDot {
-  width: 8px;
-  height: 8px;
+  position: relative;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
   border-radius: 50%;
-  background: var(--dash-accent);
-  box-shadow: 0 0 0 3px var(--dash-accent-soft);
-  animation: live-pulse 2.1s ease-out infinite;
+  background: var(--success);
 }
-.errorMessage {
-  margin: -7px 0 0;
-  padding: 9px 11px;
-  border: 1px solid var(--dash-border);
-  border-radius: 7px;
-  color: var(--dash-muted);
-  font-size: 12px;
+
+.liveDot::after {
+  position: absolute;
+  inset: -4px;
+  border: 1px solid var(--success);
+  border-radius: 50%;
+  content: "";
+  animation: live-pulse 1.8s ease-out infinite;
 }
-.quietState {
-  min-height: 80px;
-  display: flex;
+
+@keyframes live-pulse {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+.updated {
+  font-variant-numeric: tabular-nums;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 2fr);
   align-items: center;
-  gap: 14px;
-  padding: 15px 17px;
-  border: 1px solid var(--dash-border);
-  border-radius: 9px;
-  background: var(--dash-panel);
+  gap: 28px;
+  padding: 22px 24px 18px;
 }
-.quietGlyph {
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  background: var(--dash-accent-soft);
-  color: var(--dash-accent);
-}
-.quietGlyph svg {
-  width: 20px;
-  height: 20px;
-}
-.quietState h3 {
-  margin: 0 0 2px;
-  font-size: 13px;
-  font-weight: 640;
-}
-.quietState p {
-  margin: 0;
-  color: var(--dash-muted);
-  font-size: 11px;
-}
-.installLink {
-  margin-left: auto;
-  color: var(--dash-accent);
-  font-size: 12px;
-  font-weight: 620;
-  white-space: nowrap;
-}
-.installLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.activityOverview {
-  min-height: 225px;
-  display: grid;
-  grid-template-columns: minmax(220px, 0.78fr) minmax(0, 1.8fr);
-  align-items: stretch;
-  gap: 25px;
-  padding: 21px 22px 14px;
-  border: 1px solid var(--dash-border);
-  border-radius: 10px;
-  background: var(--dash-panel);
-}
+
 .visitorMetric {
   display: flex;
   align-items: center;
-  gap: 15px;
-  padding-bottom: 15px;
+  gap: 18px;
+  min-width: 0;
 }
+
 .metricNumber {
-  color: var(--dash-ink);
-  font-size: clamp(44px, 6vw, 66px);
-  font-weight: 650;
-  letter-spacing: -0.065em;
-  line-height: 0.95;
+  color: var(--foreground);
+  font-size: 72px;
+  font-weight: 500;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
-.visitorMetric h3 {
+
+.metricCopy h3 {
   margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 620;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 600;
 }
-.visitorMetric p {
-  max-width: 17ch;
+
+.metricCopy p {
   margin: 0;
-  color: var(--dash-muted);
-  font-size: 11px;
-  line-height: 1.45;
+  max-width: 22ch;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
 }
+
 .chartWrap {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
-.chartHeading {
+
+.chartCaption {
   display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.chartHeading h3 {
-  margin: 0;
+  margin-bottom: 6px;
+  color: var(--muted-foreground);
   font-size: 12px;
-  font-weight: 630;
 }
-.chartHeading span {
-  color: var(--dash-muted);
-  font-size: 10px;
-}
+
 .minuteChart {
-  height: 164px;
-  min-height: 164px;
-  margin-top: 6px;
+  height: 132px;
 }
-.breakdownGrid {
+
+.chartTooltip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 15px;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--surface-hover);
+  box-shadow: var(--shadow-popover);
+  color: var(--foreground);
+  font-size: 12px;
 }
-.listSection {
-  min-width: 0;
-  min-height: 192px;
-  padding: 17px 17px 12px;
-  border: 1px solid var(--dash-border);
-  border-radius: 9px;
-  background: var(--dash-panel);
+
+.chartTooltip span {
+  color: var(--muted-foreground);
 }
-.listHeading,
-.feedHeading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.listHeading h3,
-.feedHeading h3 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 640;
-  letter-spacing: -0.015em;
-}
-.listHeading > span,
-.feedHeading > span {
-  color: var(--dash-muted);
-  font-size: 10px;
-}
-.rankedList {
+
+.mapBody {
   display: grid;
-  gap: 1px;
-  padding: 0;
-  margin: 11px 0 0;
-  list-style: none;
+  align-content: center;
+  padding: 12px 16px;
 }
-.rankedList li {
-  min-width: 0;
-  min-height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--dash-ink);
-  font-size: 11px;
-}
-.truncate {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rowCount {
-  flex: 0 0 auto;
-  font-size: 11px;
-  font-weight: 630;
-}
-.countryLabel {
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.countryFlag {
+
+.flag {
   width: 17px;
   flex: 0 0 17px;
   font-size: 13px;
   line-height: 1;
 }
-.listEmpty {
-  margin: 15px 0 0;
-  color: var(--dash-muted);
-  font-size: 11px;
+
+/* Live feed */
+.feedBody {
+  max-height: 480px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
-.feedSection {
-  overflow: hidden;
-  border: 1px solid var(--dash-border);
-  border-radius: 9px;
-  background: var(--dash-panel);
-}
-.feedHeading {
-  min-height: 50px;
-  padding: 0 17px;
-  border-bottom: 1px solid var(--dash-soft-border);
-}
+
 .feedList {
-  padding: 0;
+  padding: 4px;
   margin: 0;
   list-style: none;
 }
-.feedRow {
-  min-height: 55px;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 30px 48px;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 17px;
-  border-bottom: 1px solid var(--dash-soft-border);
-  transition: background-color 0.2s ease;
-}
-.feedRow:last-child {
-  border-bottom: 0;
-}
-.feedRow.newEvent {
-  animation: event-arrival 1.8s ease-out both;
-}
-.eventTypeIcon {
-  width: 27px;
-  height: 27px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--dash-sidebar);
-  color: var(--dash-muted);
-}
-.eventTypeIcon svg {
-  width: 16px;
-  height: 16px;
-  stroke: currentColor;
-  stroke-width: 1.45;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.eventDetails {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-.eventPathLine {
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.eventPath {
+
+.feedItem {
   overflow: hidden;
-  font-size: 11px;
-  font-weight: 590;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.eventName {
-  flex: 0 0 auto;
-  color: var(--dash-accent);
-  font-size: 10px;
-}
-.eventDevice {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--dash-muted);
-  font-size: 10px;
-}
-.eventDevice svg {
-  width: 12px;
-  height: 12px;
-  stroke: currentColor;
-  stroke-width: 1.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.eventCountry {
-  justify-self: center;
-  font-size: 14px;
-}
-.eventTime {
-  color: var(--dash-muted);
-  font-size: 10px;
-  text-align: right;
-  white-space: nowrap;
-}
-.feedEmpty {
-  padding: 18px 17px 20px;
-  margin: 0;
-  color: var(--dash-muted);
-  font-size: 11px;
 }
 
-@keyframes live-pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dash-accent) 23%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 7px transparent;
-  }
+.feedRow {
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 170px 28px 72px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: var(--radius-row);
+  transition: background-color 160ms ease-out;
 }
-@keyframes event-arrival {
+
+.feedRow:hover {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+
+.newEvent {
+  animation: new-event 1.8s ease-out;
+}
+
+@keyframes new-event {
   0%,
-  55% {
-    background: var(--dash-accent-soft);
+  45% {
+    background: var(--info-soft);
   }
   100% {
     background: transparent;
   }
 }
 
-@media (max-width: 960px) {
-  .activityOverview {
-    grid-template-columns: minmax(190px, 0.75fr) minmax(0, 1.8fr);
-    gap: 16px;
-    padding-inline: 18px;
-  }
-  .breakdownGrid {
-    gap: 10px;
-  }
-  .listSection {
-    padding-inline: 13px;
+.eventTypeIcon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--bar-pages);
+  color: var(--foreground);
+}
+
+.eventTypeIcon[data-type="custom"] {
+  background: var(--bar-events);
+}
+
+.eventTypeIcon[data-type="engagement"] {
+  background: var(--bar-neutral);
+}
+
+.eventTypeIcon[data-type="revenue"] {
+  background: var(--money-fill);
+  color: var(--money-glyph);
+}
+
+.eventTypeIcon[data-type="identify"] {
+  background: var(--bar-sources);
+}
+
+.eventTypeIcon svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eventDetails {
+  display: contents;
+}
+
+.eventPathLine {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eventPath {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventAmount {
+  flex: 0 0 auto;
+  color: var(--success);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eventAmount[data-refund="true"] {
+  color: var(--danger);
+}
+
+.eventDevice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.eventDevice svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.eventCountry {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.eventTime {
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.feedEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 24px;
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Empty / quiet state */
+.quietState {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.quietGlyph {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--bar-pages);
+  border-radius: 12px;
+  background: var(--info-soft);
+  color: var(--accent);
+}
+
+.quietGlyph svg {
+  width: 22px;
+  height: 22px;
+}
+
+.quietCopy {
+  min-width: 0;
+  flex: 1;
+}
+
+.quietCopy h2 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.quietCopy p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.installLink {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+.installLink:hover {
+  background: var(--shell-accent-hover);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 1100px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 18px;
   }
 }
+
+@media (max-width: 860px) {
+  .twoUp,
+  .twoUp + .twoUp {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 760px) {
-  .activityOverview {
-    grid-template-columns: 1fr;
-    gap: 15px;
-    padding: 17px;
+  .page {
+    gap: 12px;
   }
-  .visitorMetric {
-    padding-bottom: 0;
+
+  .hero {
+    padding: 16px 14px 12px;
   }
-  .visitorMetric p {
-    max-width: unset;
+
+  .metricNumber {
+    font-size: 56px;
   }
+
   .minuteChart {
-    height: 150px;
-    min-height: 150px;
+    height: 112px;
   }
-  .breakdownGrid {
-    grid-template-columns: 1fr;
-  }
-  .listSection {
-    min-height: 0;
-    padding: 15px 16px 12px;
-  }
-  .rankedList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 18px;
-  }
-}
-@media (max-width: 500px) {
-  .pageHeading h2 {
-    font-size: 22px;
-  }
-  .pageHeading {
-    align-items: flex-start;
-  }
-  .connectionStatus {
-    gap: 6px;
-    font-size: 10px;
-  }
-  .quietState {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .quietGlyph {
-    width: 34px;
-    height: 34px;
-    flex-basis: 34px;
-  }
-  .installLink {
-    width: 100%;
-    margin: 0 0 0 44px;
-  }
+
   .feedRow {
-    grid-template-columns: 25px minmax(0, 1fr) 20px 39px;
-    gap: 7px;
-    padding-inline: 10px;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding-inline: 8px;
   }
-  .feedHeading {
-    padding-inline: 12px;
-  }
-  .eventPathLine {
+
+  .eventDetails {
+    min-width: 0;
     display: grid;
-    gap: 0;
+    gap: 2px;
+  }
+
+  .eventCountry {
+    display: none;
+  }
+
+  .quietState {
+    flex-wrap: wrap;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .liveDot,
-  .feedRow.newEvent {
+  .liveDot::after {
     animation: none;
+  }
+
+  .newEvent {
+    animation: none;
+  }
+
+  .installLink {
+    transition-duration: 0.01ms;
   }
 }
