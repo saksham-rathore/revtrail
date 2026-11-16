@@ -2,7 +2,12 @@ import { insertEvent, insertSession, insertSite, insertUser } from "@revtrail/db
 import { createPglite } from "@revtrail/db/test/pglite";
 import { describe, expect, it } from "vitest";
 import { getDateRange } from "@/lib/date-range";
-import { getOverviewKpis, getOverviewSeries } from "@/lib/queries/overview";
+import {
+  getOverviewData,
+  getOverviewKpis,
+  getOverviewSeries,
+  OVERVIEW_QUERY_COUNT,
+} from "@/lib/queries/overview";
 
 const timezone = "America/Los_Angeles";
 const range = getDateRange("yesterday", timezone, new Date("2026-11-02T20:00:00.000Z"));
@@ -25,6 +30,12 @@ async function withFixture<T>(
       entryPath: "/",
       exitPath: "/pricing",
       pageviews: 2,
+      referrer: "https://www.google.com/search?q=revtrail",
+      referrerHost: "www.google.com",
+      country: "US",
+      utmSource: "google",
+      utmMedium: "organic",
+      utmCampaign: "launch",
     });
     await insertSession(db, {
       siteId: "site_fixture",
@@ -131,6 +142,62 @@ async function withFixture<T>(
       type: "pageview",
       path: "/foreign",
     });
+    const revenueEvents = [
+      [
+        "00000000-0000-4000-8000-000000000208",
+        "current_1",
+        "shared",
+        "2026-11-01T08:20:00.000Z",
+        12_900,
+        "pay-google",
+      ],
+      [
+        "00000000-0000-4000-8000-000000000209",
+        "current_1",
+        "shared",
+        "2026-11-01T08:30:00.000Z",
+        -2_000,
+        "refund-google",
+      ],
+      [
+        "00000000-0000-4000-8000-000000000210",
+        "current_3",
+        "visitor_2",
+        "2026-11-01T18:02:00.000Z",
+        5_000,
+        "pay-direct",
+      ],
+      [
+        "00000000-0000-4000-8000-000000000211",
+        "previous_1",
+        "visitor_previous",
+        "2026-10-31T09:30:00.000Z",
+        10_000,
+        "pay-previous",
+      ],
+      [
+        "00000000-0000-4000-8000-000000000212",
+        "other_1",
+        "other_visitor",
+        "2026-11-01T08:20:00.000Z",
+        999_999,
+        "pay-other-site",
+      ],
+    ] as const;
+    for (const [eventId, sessionId, visitorId, ts, revenueAmount, paymentId] of revenueEvents) {
+      await insertEvent(db, {
+        eventId,
+        siteId: sessionId === "other_1" ? "site_other" : "site_fixture",
+        sessionId,
+        visitorId,
+        ts: new Date(ts),
+        type: "revenue",
+        path: "/pricing",
+        revenueAmount,
+        currency: "USD",
+        paymentId,
+      });
+    }
     return await run(db);
   } finally {
     await close();
@@ -147,6 +214,9 @@ describe("overview aggregate queries", () => {
       sessions: { current: 3, previous: 1 },
       bounceRate: { current: 1 / 3, previous: 1 },
       avgDuration: { current: 3_900_000, previous: null },
+      revenue: { current: 15_900, previous: 10_000 },
+      revenuePerVisitor: { current: 7_950, previous: 10_000 },
+      revenueCurrency: "USD",
     });
   });
 
@@ -165,6 +235,8 @@ describe("overview aggregate queries", () => {
       previousVisitors: 1,
       previousPageviews: 1,
       previousSessions: 1,
+      previousRevenue: 10_000,
+      previousPayments: 1,
     });
     expect(series[9]).toMatchObject({ label: "09:00", visitors: 1, sessions: 1, bounceRate: 1 });
     expect(series[10]).toMatchObject({
@@ -172,7 +244,66 @@ describe("overview aggregate queries", () => {
       visitors: 1,
       sessions: 1,
       avgDuration: 600_000,
+      revenue: 5_000,
+      payments: 1,
     });
     expect(series[3]?.pageviews).toBe(0);
+  });
+
+  it("returns bucket payment details and source revenue within six bounded queries", async () => {
+    expect(OVERVIEW_QUERY_COUNT).toBe(6);
+    const overview = await withFixture((db) =>
+      getOverviewData(db, "site_fixture", range, timezone),
+    );
+
+    expect(overview.recentPayments).toEqual([
+      {
+        id: "00000000-0000-4000-8000-000000000210",
+        amount: 5000,
+        currency: "USD",
+        occurredAt: "2026-11-01T18:02:00.000Z",
+        source: "Direct",
+        host: null,
+        country: null,
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000209",
+        amount: -2000,
+        currency: "USD",
+        occurredAt: "2026-11-01T08:30:00.000Z",
+        source: "Google",
+        host: "www.google.com",
+        country: "US",
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000208",
+        amount: 12900,
+        currency: "USD",
+        occurredAt: "2026-11-01T08:20:00.000Z",
+        source: "Google",
+        host: "www.google.com",
+        country: "US",
+      },
+    ]);
+    expect(overview.series[1]).toMatchObject({
+      label: "01:00",
+      revenue: 10_900,
+      payments: 1,
+      topSource: "Google",
+    });
+    expect(overview.panels.channels.find((item) => item.key === "Search")).toMatchObject({
+      revenue: 10_900,
+      paymentCount: 1,
+    });
+    expect(overview.panels.referrers.find((item) => item.key === "google.com")).toMatchObject({
+      label: "Google",
+      revenue: 10_900,
+      paymentCount: 1,
+    });
+    expect(overview.panels.campaigns.find((item) => item.key === "launch")).toMatchObject({
+      revenue: 10_900,
+      paymentCount: 1,
+    });
+    expect(overview.panels.aiAssistants).toEqual([]);
   });
 });
