@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 process.env.E2E_DATABASE_URL ??= "postgres://e2e:e2e@127.0.0.1:55432/revtrail_e2e";
+const webPort = process.env.E2E_WEB_PORT ?? "3300";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -13,7 +14,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   reporter: "list",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: `http://localhost:${webPort}`,
     browserName: "chromium",
     headless: true,
     trace: "retain-on-failure",

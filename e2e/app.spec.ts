@@ -2,8 +2,8 @@ import { readFile, stat } from "node:fs/promises";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { Webhook } from "../apps/web/node_modules/standardwebhooks/dist/index.js";
 
-const baseUrl = "http://localhost:3000";
-const trackerUrl = "http://localhost:8787";
+const baseUrl = `http://localhost:${process.env.E2E_WEB_PORT ?? "3300"}`;
+const trackerUrl = `http://localhost:${process.env.E2E_TRACKER_PORT ?? "8878"}`;
 const testUserAgent =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 let ownerSiteId = "";
@@ -21,7 +21,7 @@ async function verificationLinkSince(offset: number): Promise<string> {
         found =
           log
             .slice(offset)
-            .match(/http:\/\/localhost:3000\/api\/auth\/verify-email\?[^\s"'<>]+/)?.[0] ?? "";
+            .match(/http:\/\/localhost:\d+\/api\/auth\/verify-email\?[^\s"'<>]+/)?.[0] ?? "";
         return found;
       },
       { timeout: 15_000, intervals: [100, 250, 500] },
@@ -43,7 +43,7 @@ async function signUpAndVerify(
   await page.goto(`${baseUrl}/signup`);
   await page.getByLabel("Name").fill("E2E Analyst");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("e2e-password-2026");
+  await page.getByRole("textbox", { name: "Password" }).fill("e2e-password-2026");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 
@@ -63,7 +63,7 @@ test("landing and docs render without browser console errors", async ({ page }) 
   const landing = await page.goto("/");
   expect(landing?.status()).toBe(200);
   await expect(
-    page.getByRole("heading", { name: "See what’s happening on your site." }),
+    page.getByRole("heading", { name: "See which links bring paying customers" }),
   ).toBeVisible();
 
   const docs = await page.goto("/docs");
@@ -75,16 +75,16 @@ test("landing and docs render without browser console errors", async ({ page }) 
 test("public demo pages render without authentication", async ({ page }) => {
   for (const [path, heading] of [
     ["/demo", "Overview"],
-    ["/demo/realtime", "Live activity"],
-    ["/demo/sources", "Where visitors come from"],
+    ["/demo/realtime", "Realtime"],
+    ["/demo/sources", "Sources"],
     ["/demo/events", "Events"],
     ["/demo/revenue", "Revenue"],
-    ["/demo/settings", "Install"],
+    ["/demo/settings", "Settings"],
   ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(200);
     await expect(page.getByText("Acme Analytics (demo)", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: heading, exact: true, level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: heading, exact: true, level: 1 })).toBeVisible();
   }
 });
 
@@ -135,8 +135,8 @@ test("signup, tracker installation, custom events, and tenant access work end to
 
   const overview = await ownerContext.newPage();
   await overview.goto(`/dashboard/${ownerSiteId}`);
-  await expect(overview.getByRole("heading", { name: "Overview", level: 2 })).toBeVisible();
-  await expect(overview.getByRole("button", { name: /Visitors\s*1/ })).toBeVisible();
+  await expect(overview.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  await expect(overview.getByRole("button", { name: /Visitors: 1/ })).toBeVisible();
   await expect(overview.getByText("/", { exact: true })).toBeVisible();
 
   await trackerPage.evaluate(() => {
@@ -153,7 +153,7 @@ test("signup, tracker installation, custom events, and tenant access work end to
       async () => {
         await eventsPage.goto(`/dashboard/${ownerSiteId}/events?range=7d`);
         customEventCount = await eventsPage
-          .getByRole("link", { name: "e2e_signup", exact: true })
+          .getByRole("link", { name: /^e2e_signup(?:\s|$)/ })
           .count();
         return customEventCount;
       },
@@ -162,6 +162,7 @@ test("signup, tracker installation, custom events, and tenant access work end to
     .toBeGreaterThan(0);
   await eventsPage.goto(`/dashboard/${ownerSiteId}/events?range=7d&event=e2e_signup`);
   await expect(eventsPage.getByRole("heading", { name: "e2e_signup" })).toBeVisible();
+  await eventsPage.getByRole("tab", { name: "source" }).click();
   await expect(eventsPage.getByText("playwright", { exact: true })).toBeVisible();
 
   const dodoSecret = `whsec_${Buffer.from("revtrail-e2e-dodo-secret").toString("base64")}`;
@@ -287,9 +288,7 @@ test("signup, tracker installation, custom events, and tenant access work end to
   });
   expect(serverEventResponse.status()).toBe(201);
   await eventsPage.goto(`/dashboard/${ownerSiteId}/events?range=7d`);
-  await expect(
-    eventsPage.getByRole("link", { name: "e2e_server_event", exact: true }),
-  ).toBeVisible();
+  await expect(eventsPage.getByRole("link", { name: /^e2e_server_event(?:\s|$)/ })).toBeVisible();
 
   const otherEmail = `other-${Date.now()}@example.test`;
   const { context: otherContext, page: otherPage } = await signUpAndVerify(browser, otherEmail);

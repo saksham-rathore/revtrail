@@ -1,19 +1,24 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { cp, mkdir, readdir, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDb } from "../packages/db/src/index.ts";
 import { applyMigrations } from "../packages/db/test/migrations.ts";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const webDirectory = join(root, "apps/web");
+const e2eWorkspaceDirectory = join(root, ".design", `e2e-web-${process.pid}`);
+const e2eRuntimeModulesDirectory = join(tmpdir(), `revtrail-e2e-modules-${process.pid}`);
+const sourceWebDirectory = join(root, "apps/web");
+const webDirectory = join(e2eWorkspaceDirectory, "apps/web");
 const trackerDirectory = join(root, "apps/tracker");
+const webPort = process.env.E2E_WEB_PORT ?? "3300";
+const trackerPort = process.env.E2E_TRACKER_PORT ?? "8878";
 const databaseUrl =
   process.env.E2E_DATABASE_URL ?? "postgres://e2e:e2e@127.0.0.1:55432/revtrail_e2e";
-const webUrl = "http://localhost:3000";
-const trackerUrl = "http://localhost:8787";
+const webUrl = `http://localhost:${webPort}`;
+const trackerUrl = `http://localhost:${trackerPort}`;
 
 function assertThrowawayDatabase(value: string): void {
   const url = new URL(value);
@@ -36,6 +41,7 @@ function childEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     ...safeEnvironment,
     NODE_ENV: "development",
     NEXT_TELEMETRY_DISABLED: "1",
+    NODE_PATH: [e2eRuntimeModulesDirectory, process.env.NODE_PATH].filter(Boolean).join(sep),
     DATABASE_URL: databaseUrl,
     BETTER_AUTH_SECRET: "revtrail-e2e-only-secret-value-32-characters-long",
     BETTER_AUTH_URL: webUrl,
@@ -66,6 +72,62 @@ async function resetDatabase(): Promise<void> {
     await seedDemoSite(client);
   } finally {
     await db.$client.end();
+  }
+}
+
+async function prepareE2eWorkspace(): Promise<void> {
+  const skippedEntries = new Set([".next", "node_modules"]);
+  await rm(e2eWorkspaceDirectory, { recursive: true, force: true });
+  await cp(sourceWebDirectory, webDirectory, {
+    recursive: true,
+    filter(source) {
+      const path = relative(sourceWebDirectory, source);
+      if (!path) return true;
+      return !path.split(sep).some((part) => skippedEntries.has(part) || part.startsWith(".env"));
+    },
+  });
+  const sourceNodeModules = join(sourceWebDirectory, "node_modules");
+  const e2eNodeModules = join(webDirectory, "node_modules");
+  await mkdir(e2eNodeModules, { recursive: true });
+  for (const entry of await readdir(sourceNodeModules)) {
+    if (entry === ".bin") continue;
+    const sourceEntry = join(sourceNodeModules, entry);
+    const destinationEntry = join(e2eNodeModules, entry);
+    if (entry.startsWith("@")) {
+      await mkdir(destinationEntry);
+      for (const packageName of await readdir(sourceEntry)) {
+        await symlink(
+          await realpath(join(sourceEntry, packageName)),
+          join(destinationEntry, packageName),
+          "dir",
+        );
+      }
+      continue;
+    }
+    await symlink(await realpath(sourceEntry), destinationEntry, "dir");
+  }
+  await Promise.all([
+    symlink(join(root, "tsconfig.base.json"), join(e2eWorkspaceDirectory, "tsconfig.base.json")),
+  ]);
+  await prepareRuntimeModules();
+}
+
+async function prepareRuntimeModules(): Promise<void> {
+  await rm(e2eRuntimeModulesDirectory, { recursive: true, force: true });
+  for (const [scope, name] of [
+    ["@next", "swc-linux-x64-gnu"],
+    ["@cloudflare", "workerd-linux-64"],
+  ]) {
+    const cachePrefix = `${scope}+${name}@`;
+    const cacheEntry = (await readdir(join(root, "node_modules/.bun"))).find((entry) =>
+      entry.startsWith(cachePrefix),
+    );
+    if (!cacheEntry) throw new Error(`E2E runtime package ${scope}/${name} is not installed.`);
+
+    const scopeDirectory = join(e2eRuntimeModulesDirectory, scope);
+    await mkdir(scopeDirectory, { recursive: true });
+    const packagePath = join(root, "node_modules/.bun", cacheEntry, "node_modules", scope, name);
+    await symlink(await realpath(packagePath), join(scopeDirectory, name), "dir");
   }
 }
 
@@ -138,10 +200,11 @@ function startProcess(
   args: string[],
   cwd: string,
   logStream: NodeJS.WritableStream,
+  environment: NodeJS.ProcessEnv = {},
 ): ChildProcess {
   const child = spawn(executable, args, {
     cwd,
-    env: childEnvironment({}),
+    env: childEnvironment(environment),
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout?.pipe(logStream, { end: false });
@@ -152,6 +215,28 @@ function startProcess(
       process.stderr.write(`E2E ${name} process exited with code ${code}.\n`);
   });
   return child;
+}
+
+async function stopProcesses(children: ChildProcess[]): Promise<void> {
+  for (const child of children) {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  }
+  await Promise.all(
+    children.map(
+      (child) =>
+        new Promise<void>((resolvePromise) => {
+          if (child.exitCode !== null) return resolvePromise();
+          const timeout = setTimeout(() => {
+            child.kill("SIGKILL");
+            resolvePromise();
+          }, 5_000);
+          child.once("exit", () => {
+            clearTimeout(timeout);
+            resolvePromise();
+          });
+        }),
+    ),
+  );
 }
 
 async function waitForHttp(name: string, url: string, child: ChildProcess): Promise<void> {
@@ -173,6 +258,7 @@ async function waitForHttp(name: string, url: string, child: ChildProcess): Prom
 export default async function globalSetup(): Promise<() => Promise<void>> {
   assertThrowawayDatabase(databaseUrl);
   await resetDatabase();
+  await prepareE2eWorkspace();
 
   const logPath = join(tmpdir(), "revtrail-e2e-server.log");
   await mkdir(join(tmpdir(), "revtrail-e2e-xdg"), { recursive: true });
@@ -181,7 +267,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const tracker = startProcess(
     "tracker",
     "bun",
-    ["x", "wrangler", "dev", "--local", "--ip", "0.0.0.0", "--port", "8787"],
+    ["x", "wrangler", "dev", "--local", "--ip", "0.0.0.0", "--port", trackerPort],
     trackerDirectory,
     logStream,
   );
@@ -194,7 +280,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       "--hostname",
       "0.0.0.0",
       "--port",
-      "3000",
+      webPort,
     ],
     webDirectory,
     logStream,
@@ -207,26 +293,17 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       waitForHttp("web", webUrl, web),
     ]);
   } catch (error) {
-    for (const child of children) child.kill("SIGTERM");
+    await stopProcesses(children);
     logStream.end();
+    await rm(e2eWorkspaceDirectory, { recursive: true, force: true });
+    await rm(e2eRuntimeModulesDirectory, { recursive: true, force: true });
     throw error;
   }
 
   return async () => {
-    for (const child of children) child.kill("SIGTERM");
-    await Promise.all(
-      children.map(
-        (child) =>
-          new Promise<void>((resolvePromise) => {
-            if (child.exitCode !== null || child.killed) return resolvePromise();
-            child.once("exit", () => resolvePromise());
-            setTimeout(() => {
-              child.kill("SIGKILL");
-              resolvePromise();
-            }, 5_000).unref();
-          }),
-      ),
-    );
+    await stopProcesses(children);
     logStream.end();
+    await rm(e2eWorkspaceDirectory, { recursive: true, force: true });
+    await rm(e2eRuntimeModulesDirectory, { recursive: true, force: true });
   };
 }
