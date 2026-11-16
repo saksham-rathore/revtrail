@@ -45,7 +45,13 @@ type SessionDraft = {
   lastEventAt: Date;
   pageviewPaths: string[];
 };
-type PaidTransaction = { session: SessionDraft; occurredAt: Date; amount: number; plan: string };
+type PaidTransaction = {
+  session: SessionDraft;
+  occurredAt: Date;
+  amount: number;
+  plan: string;
+  paymentId: string;
+};
 
 export type DemoData = {
   visitors: NewVisitor[];
@@ -157,6 +163,7 @@ const pages: Page[] = [
   { path: "/signup", title: "Create your Revtrail account" },
   { path: "/login", title: "Log in to Revtrail" },
   { path: "/changelog", title: "What’s new in Revtrail" },
+  { path: "/checkout", title: "Start your Revtrail plan" },
 ];
 
 const entryPageWeights: ReadonlyArray<readonly [number, number]> = [
@@ -182,6 +189,7 @@ const entryPageWeights: ReadonlyArray<readonly [number, number]> = [
   [19, 1],
   [20, 0.7],
   [21, 3],
+  [22, 2],
 ];
 
 const nextPageWeights: ReadonlyArray<readonly [number, number]> = [
@@ -530,13 +538,13 @@ function sourceAttribution(
 function pageviewCount(random: () => number): number {
   if (random() < 0.45) return 1;
   return weighted(random, [
-    [2, 30],
-    [3, 24],
-    [4, 18],
-    [5, 12],
-    [6, 7],
-    [7, 5],
-    [8, 4],
+    [2, 5],
+    [3, 10],
+    [4, 15],
+    [5, 20],
+    [6, 20],
+    [7, 17],
+    [8, 13],
   ] as const);
 }
 
@@ -588,8 +596,13 @@ function makeSession(
   nowMs: number,
   day: number,
   recent: boolean,
+  options: { conversionPath?: string; engagementChance?: number } = {},
 ): SessionDraft {
-  const count = recent ? Math.min(3, pageviewCount(random)) : pageviewCount(random);
+  const count = options.conversionPath
+    ? 1
+    : recent
+      ? Math.min(3, pageviewCount(random))
+      : pageviewCount(random);
   const entryIndex = weighted(random, entryPageWeights);
   const profile = deviceProfile(random);
   const country = pickCountry(random);
@@ -597,15 +610,18 @@ function makeSession(
   const sessionId = uuidV4(random);
   const pathIndices = [entryIndex];
   while (pathIndices.length < count) pathIndices.push(weighted(random, nextPageWeights));
-  const pageviewPaths = pathIndices.map((pageIndex) => pageAt(pageIndex).path);
+  const pageviewPaths = options.conversionPath
+    ? [options.conversionPath]
+    : pathIndices.map((pageIndex) => pageAt(pageIndex).path);
+  const entryPath = pageviewPaths[0] ?? pageAt(entryIndex).path;
   const row: NewSession = {
     siteId: SITE_ID,
     sessionId,
     visitorId,
     startedAt: dateAt(startedAtMs),
     lastSeen: dateAt(startedAtMs),
-    entryPath: pageAt(entryIndex).path,
-    exitPath: pageviewPaths.at(-1) ?? pageAt(entryIndex).path,
+    entryPath,
+    exitPath: pageviewPaths.at(-1) ?? entryPath,
     pageviews: count,
     ...campaign.attribution,
     country: country.code,
@@ -629,8 +645,14 @@ function makeSession(
     events.push(createEvent(random, row, dateAt(pageviewAt), "pageview", path, pageviewFields));
     const durationMs = recent ? Math.min(sampleDuration(random), 20_000) : sampleDuration(random);
     const engagementAt = Math.min(pageviewAt + durationMs, nowMs);
-    events.push(createEvent(random, row, dateAt(engagementAt), "engagement", path, { durationMs }));
-    lastEventAt = engagementAt;
+    if (random() < (options.engagementChance ?? 0.4)) {
+      events.push(
+        createEvent(random, row, dateAt(engagementAt), "engagement", path, { durationMs }),
+      );
+      lastEventAt = engagementAt;
+    } else {
+      lastEventAt = pageviewAt;
+    }
     timestamp = Math.min(
       engagementAt +
         (recent ? 2_000 + Math.floor(random() * 5_000) : 4_000 + Math.floor(random() * 18_000)),
@@ -685,16 +707,89 @@ function addRevenueEvent(
   paymentId: string,
   name: "payment" | "refund",
   plan: string,
+  originalPaymentId?: string,
 ): NewEvent {
   return {
     ...createEvent(random, session.row, occurredAt, "revenue", session.row.entryPath, {
       name,
-      props: { plan },
+      props: { plan, ...(originalPaymentId ? { originalPaymentId } : {}) },
     }),
     revenueAmount: amount,
     currency: "USD",
     paymentId,
   };
+}
+
+function addMonthsOnSameDay(timestamp: number, months: number): number {
+  const original = new Date(timestamp);
+  const targetMonth = original.getUTCMonth() + months;
+  const firstOfTargetMonth = new Date(
+    Date.UTC(
+      original.getUTCFullYear(),
+      targetMonth,
+      1,
+      original.getUTCHours(),
+      original.getUTCMinutes(),
+      original.getUTCSeconds(),
+      original.getUTCMilliseconds(),
+    ),
+  );
+  const lastDayOfMonth = new Date(
+    Date.UTC(firstOfTargetMonth.getUTCFullYear(), firstOfTargetMonth.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  firstOfTargetMonth.setUTCDate(Math.min(original.getUTCDate(), lastDayOfMonth));
+  return firstOfTargetMonth.getTime();
+}
+
+function createTransactionSession(
+  random: () => number,
+  sessionsByVisitor: Map<string, SessionDraft[]>,
+  visitorId: string,
+  occurredAtMs: number,
+  nowMs: number,
+  path: "/pricing" | "/signup" | "/checkout",
+): SessionDraft {
+  const pageviewToRevenueMs = 15_000 + Math.floor(random() * 105_000);
+  const startedAtMs = occurredAtMs - pageviewToRevenueMs;
+  const session = makeSession(
+    random,
+    visitorId,
+    startedAtMs,
+    nowMs,
+    dayOffset(startedAtMs, utcDayStart(nowMs)),
+    false,
+    { conversionPath: path, engagementChance: 0 },
+  );
+  const visitorSessions = sessionsByVisitor.get(visitorId);
+  if (!visitorSessions) throw new Error(`Missing sessions for visitor ${visitorId}.`);
+  visitorSessions.push(session);
+  return session;
+}
+
+function addTransactionRevenue(
+  random: () => number,
+  session: SessionDraft,
+  occurredAtMs: number,
+  amount: number,
+  paymentId: string,
+  name: "payment" | "refund",
+  plan: string,
+  originalPaymentId?: string,
+): NewEvent {
+  const event = addRevenueEvent(
+    random,
+    session,
+    dateAt(occurredAtMs),
+    amount,
+    paymentId,
+    name,
+    plan,
+    originalPaymentId,
+  );
+  session.events.push(event);
+  session.lastEventAt = event.ts;
+  session.row.lastSeen = event.ts;
+  return event;
 }
 
 function conversionWeight(source: Source): number {
@@ -718,7 +813,7 @@ function addDemoRevenue(
 ): void {
   const candidates = visitorDrafts.flatMap((visitor) => {
     const firstSession = sessionsByVisitor.get(visitor.row.visitorId)?.[0];
-    if (!firstSession) return [];
+    if (!firstSession || firstSession.row.startedAt.getTime() >= nowMs - 60 * MINUTE_MS) return [];
     const source = sourceForSession(firstSession.row);
     return [
       {
@@ -733,65 +828,93 @@ function addDemoRevenue(
     .slice(0, payingCount)
     .map(({ session }) => session);
   const transactions: PaidTransaction[] = [];
+  const visitorById = new Map(visitorDrafts.map((visitor) => [visitor.row.visitorId, visitor.row]));
+  const paymentPaths = ["/pricing", "/signup", "/checkout"] as const;
 
   for (const session of payingSessions) {
+    const visitorId = session.row.visitorId;
+    const firstSessionAt = session.row.startedAt.getTime();
     const plan = weighted(random, [
       ["Starter", 50],
       ["Pro", 35],
       ["Lifetime", 15],
     ] as const);
     const amount = plan === "Starter" ? 900 : plan === "Pro" ? 2_900 : 14_900;
-    const firstPaymentAt = Math.min(
-      nowMs,
-      session.row.startedAt.getTime() + Math.floor(random() * 8 * DAY_MS),
-    );
+    const earliestPaymentAt = firstSessionAt + 5 * MINUTE_MS;
+    const latestPaymentAt = Math.min(nowMs - 30 * MINUTE_MS, firstSessionAt + 8 * DAY_MS);
+    const firstPaymentAt =
+      latestPaymentAt <= earliestPaymentAt
+        ? latestPaymentAt
+        : earliestPaymentAt + Math.floor(random() * (latestPaymentAt - earliestPaymentAt));
     const paymentDates = [firstPaymentAt];
     if (plan !== "Lifetime" && random() < 0.5) {
-      for (
-        let renewalAt = firstPaymentAt + 30 * DAY_MS;
-        renewalAt <= nowMs;
-        renewalAt += 30 * DAY_MS
-      ) {
+      for (let month = 1; ; month += 1) {
+        const renewalAt = addMonthsOnSameDay(firstPaymentAt, month);
+        if (renewalAt > nowMs - 30 * MINUTE_MS) break;
         paymentDates.push(renewalAt);
       }
     }
 
     for (const [index, timestamp] of paymentDates.entries()) {
       const occurredAt = dateAt(timestamp);
-      const paymentId = `demo-payment:${uuidV4(random)}`;
-      const event = addRevenueEvent(
+      const paymentSession = createTransactionSession(
         random,
-        session,
-        occurredAt,
+        sessionsByVisitor,
+        visitorId,
+        timestamp,
+        nowMs,
+        paymentPaths[Math.floor(random() * paymentPaths.length)] ?? "/pricing",
+      );
+      const paymentId = `demo-payment:${uuidV4(random)}`;
+      const event = addTransactionRevenue(
+        random,
+        paymentSession,
+        timestamp,
         amount,
         paymentId,
         "payment",
         plan,
       );
-      session.events.push(event);
-      transactions.push({ session, occurredAt, amount, plan });
-      // The event itself represents the payment; renewal number stays in props for demo detail.
       if (index > 0) event.props = { plan, renewal: index };
+      const visitor = visitorById.get(visitorId);
+      if (visitor && event.ts > visitor.lastSeen) visitor.lastSeen = event.ts;
+      transactions.push({ session: paymentSession, occurredAt, amount, plan, paymentId });
+      // The event itself represents the payment; renewal number stays in props for demo detail.
     }
   }
 
   const refundCount = Math.round(transactions.length * 0.03);
-  const refunds = chooseDistinct(random, transactions, refundCount);
+  const refundableTransactions = transactions.filter(
+    (transaction) => transaction.occurredAt.getTime() <= nowMs - DAY_MS - 30 * MINUTE_MS,
+  );
+  const refunds = chooseDistinct(random, refundableTransactions, refundCount);
   for (const transaction of refunds) {
-    const refundAt = dateAt(
-      Math.min(nowMs, transaction.occurredAt.getTime() + (1 + Math.floor(random() * 10)) * DAY_MS),
+    const originalAt = transaction.occurredAt.getTime();
+    const earliestRefundAt = originalAt + DAY_MS;
+    const latestRefundAt = Math.min(originalAt + 10 * DAY_MS, nowMs - 30 * MINUTE_MS);
+    const refundAt =
+      earliestRefundAt + Math.floor(random() * (latestRefundAt - earliestRefundAt + 1));
+    const visitorId = transaction.session.row.visitorId;
+    const refundSession = createTransactionSession(
+      random,
+      sessionsByVisitor,
+      visitorId,
+      refundAt,
+      nowMs,
+      "/checkout",
     );
-    transaction.session.events.push(
-      addRevenueEvent(
-        random,
-        transaction.session,
-        refundAt,
-        -transaction.amount,
-        `refund:${uuidV4(random)}`,
-        "refund",
-        transaction.plan,
-      ),
+    const refundEvent = addTransactionRevenue(
+      random,
+      refundSession,
+      refundAt,
+      -transaction.amount,
+      `refund:${uuidV4(random)}`,
+      "refund",
+      transaction.plan,
+      transaction.session.events.at(-1)?.paymentId ?? transaction.paymentId,
     );
+    const visitor = visitorById.get(visitorId);
+    if (visitor && refundEvent.ts > visitor.lastSeen) visitor.lastSeen = refundEvent.ts;
   }
 }
 
@@ -925,7 +1048,7 @@ export function generateDemoData(options: DemoGeneratorOptions = {}): DemoData {
     .filter(({ draft }) => draft.hasReturn && draft.firstSeenAt.getTime() < nowMs - DAY_MS)
     .map(({ index }) => index);
   const recentReturns = new Set(
-    chooseDistinct(random, recentCandidates, Math.min(12, recentCandidates.length)),
+    chooseDistinct(random, recentCandidates, Math.min(32, recentCandidates.length)),
   );
   const returnVisitors = visitorDrafts
     .map((draft, index) => ({ draft, index }))
@@ -937,7 +1060,7 @@ export function generateDemoData(options: DemoGeneratorOptions = {}): DemoData {
     let startedAtMs: number;
     const recent = recentReturns.has(index);
     if (recent) {
-      startedAtMs = nowMs - Math.round((6 + random() * 20) * MINUTE_MS);
+      startedAtMs = nowMs - Math.round((5 + random() * 24) * MINUTE_MS);
     } else {
       const lower = firstSession.row.startedAt.getTime() + 60 * MINUTE_MS;
       const upper = nowMs - 60 * MINUTE_MS;

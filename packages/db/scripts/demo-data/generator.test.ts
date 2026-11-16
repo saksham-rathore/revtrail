@@ -71,7 +71,41 @@ describe("demo analytics data", () => {
     expect(new Set(revenue.map((event) => event.paymentId)).size).toBe(revenue.length);
     expect(revenue.every((event) => event.currency === "USD" && event.paymentId)).toBe(true);
     for (const event of revenue) {
-      expect(sessionsById.get(event.sessionId)?.visitorId).toBe(event.visitorId);
+      const session = sessionsById.get(event.sessionId);
+      expect(session?.visitorId).toBe(event.visitorId);
+      expect(event.ts.getTime()).toBeGreaterThanOrEqual(session?.startedAt.getTime() ?? Infinity);
+      expect(event.ts.getTime()).toBeLessThanOrEqual(
+        (session?.lastSeen.getTime() ?? -Infinity) + 5 * 60 * 1000,
+      );
+
+      const funnelPageview = data.events.find(
+        (candidate) =>
+          candidate.sessionId === event.sessionId &&
+          candidate.type === "pageview" &&
+          ["/pricing", "/signup", "/checkout"].includes(candidate.path) &&
+          candidate.ts <= event.ts,
+      );
+      expect(funnelPageview).toBeDefined();
+      if (!funnelPageview) continue;
+      expect(event.ts.getTime() - funnelPageview.ts.getTime()).toBeLessThanOrEqual(3 * 60 * 1000);
+      expect(event.ts.getTime()).toBeGreaterThan(funnelPageview.ts.getTime());
+    }
+
+    for (const refund of refunds) {
+      expect(refund.name).toBe("refund");
+      expect(refund.revenueAmount).toBeLessThan(0);
+      const originalPaymentId = refund.props?.originalPaymentId;
+      expect(typeof originalPaymentId).toBe("string");
+      const original = payments.find((payment) => payment.paymentId === originalPaymentId);
+      expect(original).toBeDefined();
+      if (!original) continue;
+      expect(refund.ts.getTime()).toBeGreaterThan(original.ts.getTime());
+      expect(refund.ts.getTime() - original.ts.getTime()).toBeLessThanOrEqual(
+        10 * 24 * 60 * 60 * 1000,
+      );
+      expect(refund.ts.getTime() - original.ts.getTime()).toBeGreaterThanOrEqual(
+        24 * 60 * 60 * 1000,
+      );
     }
 
     const paymentCountByVisitor = new Map<string, number>();
@@ -82,6 +116,22 @@ describe("demo analytics data", () => {
       );
     }
     expect([...paymentCountByVisitor.values()].some((count) => count > 1)).toBe(true);
+  });
+
+  it("keeps live activity pageview-heavy with a realistic visitor count", () => {
+    const data = generateDemoData({ seed: 73, now: fixedNow });
+    const cutoff = fixedNow.getTime() - 30 * 60 * 1000;
+    const liveEvents = data.events.filter(
+      (event) => event.ts.getTime() >= cutoff && event.ts <= fixedNow,
+    );
+    const liveVisitors = new Set(liveEvents.map((event) => event.visitorId));
+    const pageviews = liveEvents.filter((event) => event.type === "pageview").length;
+    const revenue = liveEvents.filter((event) => event.type === "revenue").length;
+
+    expect(liveVisitors.size).toBeGreaterThanOrEqual(25);
+    expect(liveVisitors.size).toBeLessThanOrEqual(40);
+    expect(revenue).toBeLessThanOrEqual(2);
+    expect(pageviews).toBeGreaterThan(5 * revenue);
   });
 
   it("weights newsletter, Hacker News, and Google visitors above social sources", () => {
