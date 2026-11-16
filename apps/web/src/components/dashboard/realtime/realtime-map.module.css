@@ -1,0 +1,51 @@
+.map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+}
+
+.dots {
+  position: absolute;
+  inset: 0;
+  background: var(--faint);
+  opacity: 0.55;
+  -webkit-mask: url("/world-map-dots.svg") center / 100% 100% no-repeat;
+  mask: url("/world-map-dots.svg") center / 100% 100% no-repeat;
+}
+
+.marker {
+  position: absolute;
+  display: block;
+  border: 2px solid var(--card-inner);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  translate: -50% -50%;
+}
+
+.pulse {
+  position: absolute;
+  inset: -6px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  animation: map-pulse 2.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes map-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+    opacity: 0.3;
+  }
+}
