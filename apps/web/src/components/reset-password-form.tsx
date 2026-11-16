@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import styles from "@/components/auth/auth.module.css";
+import { AuthField, FormError, PasswordInput, SubmitButton } from "@/components/auth/auth-fields";
 import { AuthPage } from "@/components/auth-page";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
 type ResetPasswordFormProps = {
@@ -57,10 +56,14 @@ export function ResetPasswordForm({ token, invalidToken = false }: ResetPassword
 
   if (isComplete) {
     return (
-      <AuthPage title="Password updated" description="Your Revtrail password has been changed.">
-        <Button asChild className="w-full">
-          <Link href="/login">Go to sign in</Link>
-        </Button>
+      <AuthPage
+        icon="check"
+        title="Password updated"
+        description="Your Revtrail password has been changed."
+      >
+        <Link href="/login" className={`${styles.button} ${styles.primary}`}>
+          Go to sign in
+        </Link>
       </AuthPage>
     );
   }
@@ -68,17 +71,15 @@ export function ResetPasswordForm({ token, invalidToken = false }: ResetPassword
   if (!token || invalidToken) {
     return (
       <AuthPage
+        icon="alert"
         title="Reset link expired"
         description="Request a new reset link to choose a password."
+        footer={<Link href="/login">Back to sign in</Link>}
       >
-        <div className="space-y-4">
-          <p className="text-sm text-red-700" role="alert">
-            {error}
-          </p>
-          <Button asChild className="w-full">
-            <Link href="/forgot-password">Request a new link</Link>
-          </Button>
-        </div>
+        {error && <FormError>{error}</FormError>}
+        <Link href="/forgot-password" className={`${styles.button} ${styles.primary}`}>
+          Request a new link
+        </Link>
       </AuthPage>
     );
   }
@@ -88,37 +89,33 @@ export function ResetPasswordForm({ token, invalidToken = false }: ResetPassword
       title="Choose a new password"
       description="Use at least 8 characters for your new password."
     >
-      <form className="space-y-4" onSubmit={handleSubmit}>
-        <div className="space-y-2">
-          <Label htmlFor="password">New password</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirmation">Confirm new password</Label>
-          <Input
-            id="confirmation"
-            name="confirmation"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            required
-          />
-        </div>
-        {error && (
-          <p className="text-sm leading-5 text-red-700" role="alert">
-            {error}
-          </p>
-        )}
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Updating password…" : "Update password"}
-        </Button>
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <AuthField label="New password">
+          {({ id }) => (
+            <PasswordInput
+              id={id}
+              name="password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+          )}
+        </AuthField>
+        <AuthField label="Confirm new password">
+          {({ id }) => (
+            <PasswordInput
+              id={id}
+              name="confirmation"
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+          )}
+        </AuthField>
+        {error && <FormError>{error}</FormError>}
+        <SubmitButton pending={isSubmitting} pendingLabel="Updating password…">
+          Update password
+        </SubmitButton>
       </form>
     </AuthPage>
   );

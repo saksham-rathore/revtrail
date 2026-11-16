@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import styles from "@/components/auth/auth.module.css";
+import { AuthField, FormError, SubmitButton, TextInput } from "@/components/auth/auth-fields";
 import { AuthPage } from "@/components/auth-page";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
 export function ForgotPasswordForm() {
@@ -40,14 +39,12 @@ export function ForgotPasswordForm() {
   if (isComplete) {
     return (
       <AuthPage
+        icon="mail"
         title="Check your email"
         description="If an account exists for that address, we sent a password reset link."
+        footer={<Link href="/login">Back to sign in</Link>}
       >
-        <p className="text-sm">
-          <Link href="/login" className="font-medium underline-offset-4 hover:underline">
-            Back to sign in
-          </Link>
-        </p>
+        <p className={styles.description}>The link expires after a short while, so use it soon.</p>
       </AuthPage>
     );
   }
@@ -56,36 +53,29 @@ export function ForgotPasswordForm() {
     <AuthPage
       title="Reset your password"
       description="Enter the email address on your account and we’ll send you a reset link."
+      footer={
+        <>
+          Remember your password? <Link href="/login">Sign in</Link>
+        </>
+      }
     >
-      <form className="space-y-4" onSubmit={handleSubmit}>
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            placeholder="you@example.com"
-          />
-        </div>
-        {error && (
-          <p className="text-sm leading-5 text-red-700" role="alert">
-            {error}
-          </p>
-        )}
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? "Sending…" : "Send reset link"}
-        </Button>
-        <p className="text-center text-sm text-muted-foreground">
-          Remember your password?{" "}
-          <Link
-            href="/login"
-            className="font-medium text-foreground underline-offset-4 hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <AuthField label="Email">
+          {({ id }) => (
+            <TextInput
+              id={id}
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="you@example.com"
+            />
+          )}
+        </AuthField>
+        {error && <FormError>{error}</FormError>}
+        <SubmitButton pending={isSubmitting} pendingLabel="Sending…">
+          Send reset link
+        </SubmitButton>
       </form>
     </AuthPage>
   );

@@ -2,11 +2,20 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import styles from "@/components/auth/auth.module.css";
+import {
+  AuthField,
+  Divider,
+  FormError,
+  FormNotice,
+  PasswordInput,
+  SecondaryButton,
+  Spinner,
+  SubmitButton,
+  TextInput,
+} from "@/components/auth/auth-fields";
 import { AuthPage } from "@/components/auth-page";
 import { OAuthButtons } from "@/components/oauth-buttons";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
 export function LoginForm() {
@@ -74,83 +83,69 @@ export function LoginForm() {
   }
 
   return (
-    <AuthPage title="Sign in to Revtrail" description="Use your email and password to continue.">
-      <div className="space-y-5">
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
+    <AuthPage
+      title="Welcome back"
+      description="Sign in to see which links bring paying customers."
+      footer={
+        <>
+          New to Revtrail? <Link href="/signup">Create an account</Link>
+        </>
+      }
+    >
+      <OAuthButtons />
+      <Divider>or continue with email</Divider>
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <AuthField label="Email">
+          {({ id }) => (
+            <TextInput
+              id={id}
               name="email"
               type="email"
               autoComplete="email"
               required
               placeholder="you@example.com"
+              aria-invalid={error ? true : undefined}
             />
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="password">Password</Label>
-              <Link
-                href="/forgot-password"
-                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <Input
-              id="password"
+          )}
+        </AuthField>
+        <AuthField
+          label="Password"
+          action={
+            <Link href="/forgot-password" className={styles.inlineLink}>
+              Forgot password?
+            </Link>
+          }
+        >
+          {({ id }) => (
+            <PasswordInput
+              id={id}
               name="password"
-              type="password"
               autoComplete="current-password"
               required
+              aria-invalid={error ? true : undefined}
             />
-          </div>
-
-          {error && (
-            <p className="text-sm leading-5 text-red-700" role="alert">
-              {error}
-            </p>
           )}
-          {notice && (
-            <p className="text-sm leading-5 text-muted-foreground" role="status">
-              {notice}
-            </p>
-          )}
-          {verificationEmail && (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={resendVerification}
-              disabled={isResending}
-            >
-              {isResending ? "Sending…" : "Resend verification email"}
-            </Button>
-          )}
+        </AuthField>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? "Signing in…" : "Sign in"}
-          </Button>
-        </form>
+        {error && <FormError>{error}</FormError>}
+        {notice && <FormNotice>{notice}</FormNotice>}
+        {verificationEmail && (
+          <SecondaryButton onClick={resendVerification} disabled={isResending}>
+            {isResending ? (
+              <>
+                <Spinner />
+                Sending…
+              </>
+            ) : (
+              "Resend verification email"
+            )}
+          </SecondaryButton>
+        )}
 
-        <div className="relative flex items-center">
-          <div className="h-px w-full bg-border" />
-          <span className="absolute left-1/2 -translate-x-1/2 bg-card px-3 text-xs text-muted-foreground">
-            or continue with
-          </span>
-        </div>
-        <OAuthButtons />
-        <p className="text-center text-sm text-muted-foreground">
-          New to Revtrail?{" "}
-          <Link
-            href="/signup"
-            className="font-medium text-foreground underline-offset-4 hover:underline"
-          >
-            Create an account
-          </Link>
-        </p>
-      </div>
+        <SubmitButton pending={isSubmitting} pendingLabel="Signing in…">
+          Sign in
+        </SubmitButton>
+      </form>
     </AuthPage>
   );
 }
