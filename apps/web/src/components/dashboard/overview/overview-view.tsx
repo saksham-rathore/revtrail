@@ -3,7 +3,6 @@ import type { DateRange, DateRangeKey } from "@/lib/date-range";
 import type { OverviewData } from "@/lib/queries/overview";
 import styles from "./overview.module.css";
 import { OverviewChart } from "./overview-chart";
-import { OverviewLivePill } from "./overview-live-pill";
 import { OverviewPanels } from "./overview-panels";
 
 export type OverviewSite = {
@@ -18,7 +17,7 @@ export function OverviewView({
   range,
   rangeKey,
   data,
-  apiBasePath,
+  apiBasePath: _apiBasePath,
   routeBasePath,
 }: {
   site: OverviewSite;
@@ -31,22 +30,19 @@ export function OverviewView({
   const dashboardBasePath = routeBasePath ?? `/dashboard/${site.id}`;
   return (
     <div className={styles.page}>
-      <header className={styles.heading}>
-        <div>
-          <h2>Overview</h2>
-          <p>
-            Traffic and engagement for {site.domain} · {range.label}
-          </p>
-        </div>
-        <OverviewLivePill apiBasePath={apiBasePath} />
-      </header>
-
       {data.hasData ? (
         <>
-          <OverviewChart kpis={data.kpis} series={data.series} bucket={range.bucket} />
+          <OverviewChart
+            kpis={data.kpis}
+            series={data.series ?? []}
+            bucket={range.bucket}
+            includesToday={rangeKey !== "yesterday"}
+            currency={data.kpis?.revenueCurrency ?? null}
+          />
           <OverviewPanels
             panels={data.panels}
             events={data.events}
+            payments={data.recentPayments ?? []}
             siteId={site.id}
             rangeKey={rangeKey}
             routeBasePath={dashboardBasePath}
@@ -57,14 +53,14 @@ export function OverviewView({
           <span className={styles.emptyIcon} aria-hidden="true">
             <TrailIcon />
           </span>
-          <h3>Your analytics will start here</h3>
+          <h2>Your analytics will start here</h2>
           <p>
             Add Revtrail to {site.domain} and this overview will fill with visitors, pageviews, and
             the paths people take.
           </p>
           <Link className={styles.installLink} href={`${dashboardBasePath}/settings?welcome=1`}>
             Install the tracker
-            <span aria-hidden="true">→</span>
+            <ArrowIcon />
           </Link>
         </section>
       )}
@@ -83,6 +79,14 @@ function TrailIcon() {
       />
       <circle cx="5" cy="24" r="1.8" fill="currentColor" />
       <circle cx="24" cy="13.8" r="1.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path d="M4.5 10h10M10.5 5.5 15 10l-4.5 4.5" />
     </svg>
   );
 }
