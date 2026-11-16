@@ -35,15 +35,21 @@ export function OverviewLivePill({ apiBasePath }: { apiBasePath: string }) {
   }, [refresh]);
 
   return (
-    <div className={styles.livePill} aria-live="polite">
+    <div
+      className={styles.livePill}
+      aria-live="polite"
+      title="Current visitors active in the last five minutes"
+    >
+      <svg
+        className={styles.liveEllipse}
+        viewBox="0 0 120 42"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d="M8 22C15 5 47 2 72 3c24 1 43 6 43 16 0 11-20 16-48 17C40 38 8 37 4 27 1 19 20 9 36 7" />
+      </svg>
       <span className={styles.liveDot} aria-hidden="true" />
-      <span>
-        {online === null
-          ? failed
-            ? "Live data unavailable"
-            : "Checking live activity"
-          : `${online} online now`}
-      </span>
+      <span>{online === null ? (failed ? "Live unavailable" : "Live") : `${online} online`}</span>
     </div>
   );
 }
