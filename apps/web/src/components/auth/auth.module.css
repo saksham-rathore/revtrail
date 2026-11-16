@@ -1,0 +1,732 @@
+.shell {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  min-height: 100svh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-auth), Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.shell *,
+.shell *::before,
+.shell *::after {
+  box-sizing: border-box;
+}
+
+/* Left: form side */
+.formSide {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 24px 32px 28px;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--foreground);
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.06em;
+  text-decoration: none;
+}
+.brandMark {
+  width: 26px;
+  height: 26px;
+  color: var(--accent);
+}
+.formWrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 0;
+}
+.card {
+  width: min(100%, 420px);
+  padding: 6px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-outer);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  animation: rise 520ms var(--ease) both;
+}
+.cardInner {
+  display: grid;
+  gap: 22px;
+  padding: 28px 26px 26px;
+  border-radius: var(--radius-inner);
+  background: var(--card-inner);
+}
+.cardFooter {
+  padding: 13px 10px 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
+}
+.cardFooter a {
+  color: var(--foreground);
+  font-weight: 560;
+  text-decoration: none;
+}
+.cardFooter a:hover {
+  color: var(--accent);
+}
+.heading {
+  display: grid;
+  gap: 8px;
+}
+.icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  margin-bottom: 4px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+.icon[data-tone="success"] {
+  border-color: transparent;
+  background: var(--positive-soft);
+  color: var(--success);
+}
+.icon[data-tone="danger"] {
+  border-color: transparent;
+  background: var(--negative-soft);
+  color: var(--danger);
+}
+.icon svg {
+  width: 20px;
+  height: 20px;
+}
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.description {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.body {
+  display: grid;
+  gap: 18px;
+}
+
+/* Form controls */
+.form {
+  display: grid;
+  gap: 16px;
+}
+.field {
+  display: grid;
+  gap: 7px;
+}
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.label {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 560;
+}
+.inlineLink {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-decoration: none;
+}
+.inlineLink:hover {
+  color: var(--accent);
+}
+.inputWrap {
+  position: relative;
+}
+.input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-row);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition:
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+.input::placeholder {
+  color: var(--faint);
+}
+.input:hover {
+  border-color: var(--faint);
+}
+.input:focus-visible {
+  border-color: var(--accent);
+  background: var(--card-inner);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.inputWithAction {
+  padding-right: 42px;
+}
+.reveal {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+.reveal:hover {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+.reveal:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.reveal svg {
+  width: 16px;
+  height: 16px;
+}
+.hint {
+  margin: 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-row);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 560;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    transform 150ms var(--ease);
+}
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.primary {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.primary:hover:not(:disabled) {
+  background: var(--shell-accent-hover);
+}
+.secondary {
+  border-color: var(--card-border);
+  background: var(--card-inner);
+  color: var(--foreground);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  border-radius: var(--radius-row);
+  background: var(--negative-soft);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: rise 240ms var(--ease) both;
+}
+.alert svg,
+.notice svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
+  border-radius: var(--radius-row);
+  background: var(--positive-soft);
+  color: var(--success);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: rise 240ms var(--ease) both;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.divider::before,
+.divider::after {
+  height: 1px;
+  flex: 1;
+  background: var(--card-border);
+  content: "";
+}
+.oauth {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.oauth svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+
+/* Right: product panel */
+.visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 56px clamp(32px, 4.5vw, 72px);
+  border-left: 1px solid var(--card-border);
+  background: var(--card);
+}
+.visual::before {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--card-border) 1px, transparent 1px);
+  background-size: 22px 22px;
+  content: "";
+  mask-image: radial-gradient(ellipse at 50% 45%, #000 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 0%, transparent 72%);
+  pointer-events: none;
+}
+.visual > * {
+  position: relative;
+}
+.pitch {
+  max-width: 480px;
+  margin-bottom: 30px;
+}
+.pitchKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 14px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: var(--card-inner);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.liveDot {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.liveDot::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--success);
+  content: "";
+  animation: pulse 1.8s ease-out infinite;
+}
+.pitch h2 {
+  margin: 0;
+  font-size: clamp(26px, 2.4vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.pitch p {
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.mock {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  padding: 6px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-outer);
+  background: var(--sidebar);
+  box-shadow: var(--shadow-popover);
+}
+.mockInner {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--radius-inner);
+  background: var(--card-inner);
+}
+.mockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mockTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--success) 40%, transparent);
+  border-radius: 999px;
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.range {
+  padding: 4px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.kpi {
+  padding: 4px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.kpiLabel {
+  padding: 5px 8px 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.kpiBody {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px 9px;
+  border-radius: 9px;
+  background: var(--card-inner);
+}
+.kpiValue {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.delta {
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.chart {
+  padding: 4px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.chartLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px 6px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.chartDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--chart-line);
+}
+.chartBody {
+  border-radius: 9px;
+  background: var(--card-inner);
+}
+.chartBody svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chartGrid {
+  stroke: var(--chart-grid);
+  stroke-dasharray: 3 4;
+  opacity: 0.7;
+}
+.chartLine {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+.chartAxis {
+  fill: var(--faint);
+  font-size: 10px;
+}
+.chartNow {
+  fill: var(--marker-now);
+}
+.bottom {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 8px;
+}
+.list {
+  padding: 4px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.listBody {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--card-inner);
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.rowBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--bar-sources);
+  transform-origin: left;
+}
+.row:nth-child(2) .rowBar,
+.row:nth-child(4) .rowBar {
+  opacity: 0.8;
+}
+.rowLabel,
+.rowValue {
+  position: relative;
+}
+.rowValue {
+  color: var(--muted-foreground);
+}
+.payment {
+  position: absolute;
+  right: -14px;
+  bottom: -22px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card-inner);
+  box-shadow: var(--shadow-popover);
+  font-size: 12px;
+}
+.paymentIcon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--money-fill);
+  color: var(--money-glyph);
+}
+.paymentIcon svg {
+  width: 15px;
+  height: 15px;
+}
+.payment strong {
+  display: block;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.payment span {
+  color: var(--muted-foreground);
+}
+.trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  max-width: 640px;
+  margin: 44px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.trust li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.trust svg {
+  width: 14px;
+  height: 14px;
+  color: var(--success);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@media (max-width: 1080px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  }
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bottom {
+    grid-template-columns: 1fr;
+  }
+  .payment {
+    right: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visual {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .formSide {
+    padding: 18px 16px 24px;
+  }
+  .formWrap {
+    justify-content: flex-start;
+    padding-top: 24px;
+  }
+  .cardInner {
+    padding: 24px 20px 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .alert,
+  .notice {
+    animation: none;
+  }
+  .liveDot::after {
+    animation: none;
+  }
+  .spinner {
+    animation-duration: 1.6s;
+  }
+}
