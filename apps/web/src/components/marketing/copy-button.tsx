@@ -17,7 +17,12 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
   }
 
   return (
-    <button className="copy-button" type="button" onClick={copy}>
+    <button
+      aria-label={state === "copied" ? `${label}: copied` : label}
+      className="copy-button"
+      type="button"
+      onClick={copy}
+    >
       <span>{state === "copied" ? "Copied" : state === "error" ? "Copy unavailable" : label}</span>
       <span className="visually-hidden" role="status" aria-live="polite">
         {state === "copied"
