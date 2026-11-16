@@ -1,0 +1,101 @@
+.profile {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.profile > span:first-child {
+  margin-top: 21px;
+}
+.profileFields {
+  max-width: 440px;
+  display: grid;
+  gap: 14px;
+}
+.passwordGrid {
+  max-width: 440px;
+  display: grid;
+  gap: 14px;
+}
+.appearance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.appearance > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+.appearance strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.appearance span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.notice {
+  margin-top: 14px;
+}
+.noticeBelow {
+  margin: 16px 0 0;
+}
+.empty {
+  margin: 0;
+  padding: 16px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.deleteRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+  max-width: 560px;
+}
+.deleteRow > button {
+  margin-top: 22px;
+}
+.goodbye {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--overlay);
+  padding: 16px;
+}
+.goodbye > div {
+  display: grid;
+  gap: 4px;
+  padding: 24px 28px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-outer);
+  background: var(--card-inner);
+  box-shadow: var(--shadow-popover);
+  text-align: center;
+}
+.goodbye span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile > span:first-child {
+    margin-top: 0;
+  }
+  .appearance {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .deleteRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .deleteRow > button {
+    margin-top: 0;
+  }
+}
