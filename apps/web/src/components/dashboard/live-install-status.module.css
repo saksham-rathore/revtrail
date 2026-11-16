@@ -1,0 +1,113 @@
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.copy {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.indicator {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--card-border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+.indicator svg {
+  width: 18px;
+  height: 18px;
+}
+/* Waiting: a calm accent dot with an expanding ring, like the live pill. */
+.dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.dot::after {
+  position: absolute;
+  inset: -6px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  content: "";
+  animation: ring 1.8s ease-out infinite;
+}
+/* Live: a green check that pops in, then a ring settles out. */
+.status[data-state="live"] .indicator {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--card-border));
+  background: var(--positive-soft);
+  color: var(--success);
+  animation: pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.status[data-state="live"] .indicator::after {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid var(--success);
+  border-radius: 50%;
+  content: "";
+  animation: ring 1.8s ease-out 2;
+}
+.text {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.text strong {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 620;
+}
+.status[data-state="live"] .text strong {
+  color: var(--success);
+}
+.text span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+@keyframes ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.7);
+  }
+  70% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .status {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot::after,
+  .status[data-state="live"] .indicator,
+  .status[data-state="live"] .indicator::after {
+    animation: none;
+  }
+}

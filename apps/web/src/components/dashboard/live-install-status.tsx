@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ButtonLink, CheckIcon } from "@/components/dashboard/ui";
+import styles from "./live-install-status.module.css";
 
 type InstallStatus = {
   hasEvents: boolean;
@@ -42,34 +43,43 @@ export function LiveInstallStatus({ siteId }: { siteId: string }) {
   }, [siteId]);
 
   const hasEvents = status?.hasEvents ?? false;
+  const detail =
+    hasEvents && status?.lastEventAt
+      ? `Last event ${relativeAge(status.lastEventAt)} on ${status.lastPath ?? "/"}${status.eventsLast24h ? ` · ${status.eventsLast24h} in the last 24 hours` : ""}`
+      : networkError
+        ? "Couldn’t check yet. We’ll keep trying every few seconds."
+        : "Open your site after installing the script to send a pageview.";
   return (
-    <div className="install-status" aria-live="polite">
-      <div className="install-status-copy">
-        {hasEvents ? (
-          <span className="status-check">
-            <CheckIcon />
-          </span>
-        ) : (
-          <span className="status-wait-dot" />
-        )}
-        <div className="install-status-text">
-          <strong className="install-status-title">
-            {hasEvents ? "Receiving data" : "Waiting for the first event…"}
-          </strong>
-          <span className="install-status-detail">
-            {hasEvents && status?.lastEventAt
-              ? `Last event ${relativeAge(status.lastEventAt)} on ${status.lastPath ?? "/"}${status.eventsLast24h ? ` · ${status.eventsLast24h} in the last 24 hours` : ""}`
-              : networkError
-                ? "Couldn’t check yet. We’ll keep trying every few seconds."
-                : "Open your site after installing the script to send a pageview."}
-          </span>
+    <InstallStatusView
+      hasEvents={hasEvents}
+      detail={detail}
+      overviewHref={hasEvents ? `/dashboard/${siteId}` : undefined}
+    />
+  );
+}
+
+/** Presentational live-install indicator: pulsing while waiting, a check once data arrives. */
+export function InstallStatusView({
+  hasEvents,
+  detail,
+  overviewHref,
+}: {
+  hasEvents: boolean;
+  detail: string;
+  overviewHref?: string | undefined;
+}) {
+  return (
+    <div className={styles.status} aria-live="polite" data-state={hasEvents ? "live" : "waiting"}>
+      <div className={styles.copy}>
+        <span className={styles.indicator} aria-hidden="true">
+          {hasEvents ? <CheckIcon /> : <span className={styles.dot} />}
+        </span>
+        <div className={styles.text}>
+          <strong>{hasEvents ? "Receiving data" : "Waiting for the first event…"}</strong>
+          <span>{detail}</span>
         </div>
       </div>
-      {hasEvents && (
-        <Link className="dashboard-button dashboard-button-secondary" href={`/dashboard/${siteId}`}>
-          Go to Overview
-        </Link>
-      )}
+      {overviewHref && <ButtonLink href={overviewHref}>Go to Overview</ButtonLink>}
     </div>
   );
 }
@@ -82,18 +92,4 @@ function relativeAge(timestamp: string) {
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   return `${hours}h ago`;
-}
-
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="m3.5 8.2 2.8 2.8 6.2-6.2"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
