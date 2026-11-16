@@ -1,0 +1,33 @@
+.icon {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  border-radius: 7px;
+  background: white;
+  color: var(--muted-foreground);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.icon img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+}
+
+.icon[data-compact="true"] {
+  width: 18px;
+  height: 18px;
+  flex-basis: 18px;
+  border-radius: 6px;
+}
+
+.icon[data-compact="true"] img {
+  width: 13px;
+  height: 13px;
+}
