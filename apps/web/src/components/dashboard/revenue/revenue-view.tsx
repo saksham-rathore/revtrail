@@ -1,14 +1,15 @@
-import Link from "next/link";
+import { formatMoney } from "@/components/dashboard/sources/format";
+import { ActionLink, Badge, EmptyState, Intro, LinkTabs } from "@/components/dashboard/ui";
 import type { DateRange, DateRangeKey } from "@/lib/date-range";
-import type {
-  RevenueDashboardData,
-  RevenueMetric,
-  RevenueSeriesPoint,
-  RevenueTouch,
-} from "@/lib/queries/revenue";
+import type { RevenueDashboardData, RevenueTouch } from "@/lib/queries/revenue";
+import { RevenueChart } from "./revenue-chart";
+import { type KpiInput, ListPanel, PaymentsPanel, RevenueKpis } from "./revenue-panels";
+import { sourceRow } from "./revenue-rows";
 import styles from "./revenue-view.module.css";
 
 type RevenueSite = { id: string; name: string; domain: string };
+
+const RECENT_LIMIT = 20;
 
 export function RevenueView({
   site,
@@ -34,51 +35,25 @@ export function RevenueView({
 
   return (
     <div className={styles.page}>
-      <header className={styles.heading}>
-        <div>
-          <h2>Revenue</h2>
-          <p>
-            Payments attributed to visitors on {site.domain} · {range.label}
-          </p>
-        </div>
-        {data.currency && <span className={styles.currencyLabel}>Amounts in {data.currency}</span>}
-      </header>
+      <Intro
+        title="Revenue"
+        aside={data.currency ? <Badge>Amounts in {data.currency}</Badge> : undefined}
+      >
+        Payments attributed to visitors on {site.domain} · {range.label}
+      </Intro>
 
       {!data.hasRevenue ? (
-        <section className={styles.emptyState}>
-          <h3>No revenue data yet</h3>
-          <p>
-            Connect your Dodo webhook to see revenue, paying customers, and the sources that led to
-            each payment.
-          </p>
-          <Link className={styles.primaryLink} href={settingsHref}>
-            Connect Dodo Payments <span aria-hidden="true">→</span>
-          </Link>
-        </section>
+        <EmptyState
+          icon={<DollarIcon />}
+          title="No revenue data yet"
+          action={<ActionLink href={settingsHref}>Connect Dodo Payments</ActionLink>}
+        >
+          Connect your Dodo webhook to see revenue, paying customers, and the sources that led to
+          each payment.
+        </EmptyState>
       ) : (
         <>
-          <section className={styles.metrics} aria-label="Revenue summary">
-            <Metric
-              label="Net revenue"
-              value={formatMoney(data.revenue.current, data.currency)}
-              metric={data.revenue}
-            />
-            <Metric
-              label="Paying customers"
-              value={formatNumber(data.payingCustomers.current)}
-              metric={data.payingCustomers}
-            />
-            <Metric
-              label="Conversion rate"
-              value={formatPercent(data.conversionRate.current)}
-              metric={data.conversionRate}
-            />
-            <Metric
-              label="Avg. revenue per paying customer"
-              value={formatMoney(data.averageRevenuePerCustomer.current, data.currency)}
-              metric={data.averageRevenuePerCustomer}
-            />
-          </section>
+          <RevenueKpis kpis={buildKpis(data)} currency={data.currency} />
 
           {otherCurrencies.length > 0 && (
             <p className={styles.currencyNote}>
@@ -90,281 +65,133 @@ export function RevenueView({
             </p>
           )}
 
-          <section className={styles.panel} aria-labelledby="daily-revenue-title">
-            <div className={styles.panelHeader}>
-              <div>
-                <h3 id="daily-revenue-title">Daily net revenue</h3>
-                <p>
-                  {range.label}
-                  {data.currency ? ` · ${data.currency}` : ""}
-                </p>
-              </div>
-            </div>
-            <RevenueChart series={data.series} currency={data.currency} />
-          </section>
+          <RevenueChart series={data.series} currency={data.currency} rangeLabel={range.label} />
 
-          <section className={styles.panel} aria-labelledby="revenue-sources-title">
-            <div className={styles.panelHeader}>
-              <div>
-                <h3 id="revenue-sources-title">Revenue by source</h3>
-                <p>Compare the first visit with the session that led to payment.</p>
-              </div>
-              <nav className={styles.touchToggle} aria-label="Revenue attribution model">
-                {(["first", "last"] as const).map((model) => (
-                  <Link
-                    key={model}
-                    href={`${basePath}?${new URLSearchParams({ range: rangeKey, touch: model }).toString()}`}
-                    className={styles.touchLink}
-                    aria-current={touch === model ? "page" : undefined}
-                  >
-                    {model === "first" ? "First touch" : "Last touch"}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-            <div className={styles.tableScroll}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th scope="col">Channel</th>
-                    <th scope="col">Referrer</th>
-                    <th scope="col">Revenue</th>
-                    <th scope="col">Paying customers</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.sources.map((source) => (
-                    <tr key={`${source.channel}:${source.referrer}`}>
-                      <th scope="row">{source.channel}</th>
-                      <td>{source.referrer}</td>
-                      <td>{formatMoney(source.revenue, data.currency)}</td>
-                      <td>{formatNumber(source.payingCustomers)}</td>
-                    </tr>
-                  ))}
-                  {data.sources.length === 0 && (
-                    <tr>
-                      <td className={styles.noRows} colSpan={4}>
-                        No source attribution is available yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <div className={styles.lowerGrid}>
-            <section className={styles.panel} aria-labelledby="landing-revenue-title">
-              <div className={styles.panelHeader}>
-                <div>
-                  <h3 id="landing-revenue-title">Top landing pages</h3>
-                  <p>Revenue tied to each paying session’s entry page.</p>
-                </div>
-              </div>
-              <div className={styles.tableScroll}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Landing page</th>
-                      <th scope="col">Revenue</th>
-                      <th scope="col">Paying customers</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.landingPages.map((page) => (
-                      <tr key={page.path}>
-                        <th scope="row" className={styles.pathCell}>
-                          {page.path}
-                        </th>
-                        <td>{formatMoney(page.revenue, data.currency)}</td>
-                        <td>{formatNumber(page.payingCustomers)}</td>
-                      </tr>
-                    ))}
-                    {data.landingPages.length === 0 && (
-                      <tr>
-                        <td className={styles.noRows} colSpan={3}>
-                          No landing page data yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            <section className={styles.panel} aria-labelledby="recent-payments-title">
-              <div className={styles.panelHeader}>
-                <div>
-                  <h3 id="recent-payments-title">Recent payments</h3>
-                  <p>Payments and refunds in this date range.</p>
-                </div>
-              </div>
-              <div className={styles.tableScroll}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Amount</th>
-                      <th scope="col">Source</th>
-                      <th scope="col">Country</th>
-                      <th scope="col">Time</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentPayments.map((payment) => (
-                      <tr key={payment.paymentId}>
-                        <th scope="row" className={styles.amountCell}>
-                          {payment.kind === "refund" && (
-                            <span className={styles.refundTag}>Refund</span>
-                          )}
-                          {formatMoney(payment.amount, payment.currency)}
-                        </th>
-                        <td>
-                          {payment.channel} · {payment.referrer}
-                        </td>
-                        <td>{payment.country ?? "—"}</td>
-                        <td>{formatDate(payment.occurredAt)}</td>
-                      </tr>
-                    ))}
-                    {data.recentPayments.length === 0 && (
-                      <tr>
-                        <td className={styles.noRows} colSpan={4}>
-                          No payments in this date range.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+          <div className={styles.grid}>
+            <ListPanel
+              label="Revenue by source"
+              order={2}
+              toolbar={
+                <>
+                  <span className={styles.panelTitle}>
+                    Revenue by source
+                    <span>Compare the first visit with the session that led to payment</span>
+                  </span>
+                  <LinkTabs
+                    label="Revenue attribution model"
+                    current={touch}
+                    tabs={(["first", "last"] as const).map((model) => ({
+                      key: model,
+                      label: model === "first" ? "First touch" : "Last touch",
+                      href: `${basePath}?${new URLSearchParams({ range: rangeKey, touch: model }).toString()}`,
+                    }))}
+                  />
+                </>
+              }
+              variant="money"
+              columns={[{ label: "Revenue" }, { label: "Paying" }]}
+              empty="No source attribution is available yet."
+              items={(() => {
+                const max = Math.max(...data.sources.map((item) => item.revenue), 0);
+                return data.sources.map((item) => sourceRow(item, max, data.currency));
+              })()}
+            />
+            <ListPanel
+              label="Top landing pages"
+              order={3}
+              toolbar={
+                <span className={styles.panelTitle}>
+                  Top landing pages
+                  <span>Revenue tied to each paying session’s entry page</span>
+                </span>
+              }
+              variant="pages"
+              columns={[{ label: "Revenue" }, { label: "Paying" }]}
+              empty="No landing page data yet."
+              items={(() => {
+                const max = Math.max(...data.landingPages.map((page) => page.revenue), 0);
+                return data.landingPages.map((page) => ({
+                  key: page.path,
+                  label: page.path,
+                  share: max > 0 ? Math.max(0, page.revenue) / max : 0,
+                  cells: [
+                    formatMoney(page.revenue, data.currency),
+                    new Intl.NumberFormat("en-US").format(page.payingCustomers),
+                  ],
+                }));
+              })()}
+            />
           </div>
+
+          <PaymentsPanel payments={data.recentPayments} order={4} />
         </>
       )}
     </div>
   );
 }
 
-function Metric({ label, value, metric }: { label: string; value: string; metric: RevenueMetric }) {
-  const change = metric.change;
-  const changeClass =
-    change === null || change === 0
-      ? styles.changeNeutral
-      : change > 0
-        ? styles.changePositive
-        : styles.changeNegative;
-  return (
-    <article className={styles.metric}>
-      <span className={styles.metricLabel}>{label}</span>
-      <strong className={styles.metricValue}>{value}</strong>
-      <span className={changeClass}>
-        {formatChange(change)} <span className={styles.metricCaption}>vs previous period</span>
-      </span>
-    </article>
+function buildKpis(data: RevenueDashboardData): KpiInput[] {
+  const refunds = data.recentPayments.filter(
+    (payment) => payment.kind === "refund" && payment.currency === data.currency,
   );
+  const refundTotal = refunds.reduce((total, payment) => total + Math.abs(payment.amount), 0);
+  const sampled = data.recentPayments.length >= RECENT_LIMIT;
+  return [
+    {
+      key: "net",
+      label: "Net revenue",
+      definition: "Payments minus refunds attributed to visitors in this date range.",
+      kind: "money",
+      metric: data.revenue,
+    },
+    {
+      key: "customers",
+      label: "Paying customers",
+      definition: "Unique customers with a payment in this date range.",
+      kind: "integer",
+      metric: data.payingCustomers,
+    },
+    {
+      key: "conversion",
+      label: "Conversion",
+      definition: "Paying customers divided by unique visitors in this date range.",
+      kind: "percent",
+      metric: data.conversionRate,
+    },
+    {
+      key: "per-customer",
+      label: "Revenue / customer",
+      definition: "Net revenue divided by paying customers in this date range.",
+      kind: "money",
+      metric: data.averageRevenuePerCustomer,
+    },
+    {
+      key: "refunds",
+      label: "Recent refunds",
+      definition: sampled
+        ? `Refunds among the ${RECENT_LIMIT} most recent payment events in this range, so older refunds may not be counted.`
+        : "Refunds issued in this date range.",
+      kind: "money",
+      value: refundTotal,
+      note:
+        refunds.length === 0
+          ? sampled
+            ? `None in latest ${RECENT_LIMIT}`
+            : "No refunds"
+          : `${refunds.length} refunded`,
+    },
+  ];
 }
 
-function RevenueChart({
-  series,
-  currency,
-}: {
-  series: RevenueSeriesPoint[];
-  currency: string | null;
-}) {
-  if (series.length === 0)
-    return <p className={styles.noChartData}>No daily revenue in this date range.</p>;
-
-  const width = 960;
-  const height = 220;
-  const left = 12;
-  const right = 12;
-  const top = 12;
-  const plotHeight = 154;
-  const plotWidth = width - left - right;
-  const values = series.map((point) => point.revenue);
-  const maximum = Math.max(0, ...values);
-  const minimum = Math.min(0, ...values);
-  const span = maximum - minimum || 1;
-  const baseline = top + (maximum / span) * plotHeight;
-  const step = plotWidth / series.length;
-  const barWidth = Math.max(2, Math.min(18, step * 0.64));
-  const labelEvery = Math.max(1, Math.ceil(series.length / 8));
-
+function DollarIcon() {
   return (
-    <div className={styles.chartWrap}>
-      <svg
-        className={styles.chart}
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Daily net revenue in ${currency ?? "the selected currency"}`}
-      >
-        <line
-          x1={left}
-          x2={width - right}
-          y1={baseline}
-          y2={baseline}
-          className={styles.chartBaseline}
-        />
-        {series.map((point, index) => {
-          const x = left + step * index + (step - barWidth) / 2;
-          const valueY = top + ((maximum - point.revenue) / span) * plotHeight;
-          const y = Math.min(baseline, valueY);
-          const barHeight = Math.max(1, Math.abs(baseline - valueY));
-          const showLabel = index % labelEvery === 0 || index === series.length - 1;
-          return (
-            <g key={point.day}>
-              <rect
-                x={x}
-                y={y}
-                width={barWidth}
-                height={barHeight}
-                rx="2"
-                className={point.revenue < 0 ? styles.negativeBar : styles.bar}
-              >
-                <title>{`${point.label}: ${formatMoney(point.revenue, currency)}`}</title>
-              </rect>
-              {showLabel && (
-                <text
-                  x={left + step * index + step / 2}
-                  y={height - 12}
-                  textAnchor="middle"
-                  className={styles.axisLabel}
-                >
-                  {point.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
-function formatMoney(amount: number, currency: string | null) {
-  if (!currency) return "—";
-  try {
-    const formatter = new Intl.NumberFormat(undefined, { style: "currency", currency });
-    const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-    return formatter.format(amount / 10 ** fractionDigits);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value);
-}
-
-function formatPercent(value: number) {
-  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value * 100)}%`;
-}
-
-function formatChange(change: number | null) {
-  if (change === null) return "New";
-  return `${change > 0 ? "+" : ""}${change}%`;
-}
-
-function formatDate(value: Date) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-    value,
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3v18M16.5 7.5c-.8-1.6-2.4-2.5-4.5-2.5-2.6 0-4.5 1.3-4.5 3.4 0 4.5 9 2.2 9 6.9 0 2.1-2 3.7-4.5 3.7-2.2 0-3.8-.9-4.7-2.6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
