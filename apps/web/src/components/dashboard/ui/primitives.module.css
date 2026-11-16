@@ -1,0 +1,130 @@
+.header,
+.header > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header {
+  justify-content: space-between;
+}
+.header h1 {
+  margin: 0;
+  font-size: 18px;
+}
+.card {
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-outer);
+  background: var(--card);
+  color: var(--foreground);
+}
+.inner {
+  border-radius: var(--radius-inner);
+  background: var(--card-inner);
+}
+.cardHeader {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.cardHeader > div {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 18px;
+}
+.empty {
+  padding: 32px;
+  text-align: center;
+}
+.empty p {
+  color: var(--muted-foreground);
+}
+.skeleton {
+  display: block;
+  min-height: 12px;
+  border-radius: var(--radius-row);
+  background: var(--surface-selected);
+}
+.badge {
+  display: inline-flex;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  background: var(--card);
+  font-size: var(--font-label);
+}
+.badge[data-tone="success"] {
+  color: var(--success);
+}
+.badge[data-tone="danger"] {
+  color: var(--danger);
+}
+.badge[data-tone="accent"] {
+  color: var(--accent);
+}
+.badge[data-size="compact"] {
+  padding: 2px 6px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--card-border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.tableWrap {
+  overflow-x: auto;
+  border-radius: var(--radius-inner);
+  background: var(--card-inner);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-row);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.table th,
+.table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--card-border);
+}
+.table th {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--card-inner);
+}
+.tabs button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] {
+  border: 1px solid var(--tab-active-border);
+  background: var(--tab-active-bg);
+  color: var(--foreground);
+  box-shadow: var(--tab-active-shadow);
+}
