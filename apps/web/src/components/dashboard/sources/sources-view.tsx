@@ -1,8 +1,23 @@
-import Link from "next/link";
+import {
+  ActionLink,
+  type BarItem,
+  BarList,
+  Change,
+  EmptyState,
+  FadeSwap,
+  Intro,
+  LinkTabs,
+  Panel,
+  PillLink,
+  SourceIcon,
+} from "@/components/dashboard/ui";
 import type { DateRange } from "@/lib/date-range";
 import type { LandingPageItem, SourceReport, SourceReportItem } from "@/lib/queries/sources";
-import { formatPercentChange, type UtmField } from "@/lib/sources";
-import { SourceAvatar } from "./source-avatar";
+import { percentChange, type UtmField } from "@/lib/sources";
+import { ChannelIcon, isChannelName } from "./channel-icon";
+import { formatCount, formatDuration, formatMoney, formatPercent } from "./format";
+import { LandingDialog } from "./landing-dialog";
+import { type ShareSegment, ShareSummary } from "./share-summary";
 import styles from "./sources.module.css";
 
 export type SourcesTab = "channels" | "referrers" | "utm" | "ai_assistants";
@@ -22,6 +37,8 @@ const UTM_FIELDS: { key: UtmField; label: string }[] = [
   { key: "term", label: "Term" },
   { key: "content", label: "Content" },
 ];
+
+const MAX_SEGMENTS = 6;
 
 export function SourcesView({
   site,
@@ -46,316 +63,216 @@ export function SourcesView({
   landingPagesHaveMore: boolean;
   routeBasePath?: string;
 }) {
-  const basePath = `${routeBasePath ?? `/dashboard/${site.id}`}/sources`;
+  const siteBase = routeBasePath ?? `/dashboard/${site.id}`;
+  const basePath = `${siteBase}/sources`;
   const period = new URLSearchParams({ range: rangeKey(range), tab });
   if (tab === "utm") period.set("utm", utmField);
 
   const empty = report.totalVisitors === 0;
+  const title = reportTitle(tab, utmField);
+  const showReferrer = tab === "referrers" && referrer;
 
   return (
     <section className={styles.page} aria-label="Traffic sources">
-      <header className={styles.heading}>
-        <div>
-          <h2>Where visitors come from</h2>
-          <p>See which channels and referrers brought people to {site.name}.</p>
-        </div>
-        <div className={styles.periodNote}>{range.label}</div>
-      </header>
-
-      <nav className={styles.tabs} aria-label="Source reports">
-        {TABS.map((item) => {
-          const params = new URLSearchParams({ range: rangeKey(range), tab: item.key });
-          if (item.key === "utm") params.set("utm", utmField);
-          return (
-            <Link
-              key={item.key}
-              href={`${basePath}?${params.toString()}`}
-              className={styles.tab}
-              aria-current={tab === item.key ? "page" : undefined}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {tab === "utm" && (
-        <nav className={styles.subtabs} aria-label="UTM dimension">
-          {UTM_FIELDS.map((field) => {
-            const params = new URLSearchParams({ range: rangeKey(range), tab, utm: field.key });
-            return (
-              <Link
-                key={field.key}
-                href={`${basePath}?${params.toString()}`}
-                className={styles.subtab}
-                aria-current={utmField === field.key ? "page" : undefined}
-              >
-                {field.label}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
+      <Intro title="Where visitors come from">
+        See which channels and referrers brought people to {site.name}.
+      </Intro>
 
       {empty ? (
         <EmptyState
-          installHref={`${routeBasePath ?? `/dashboard/${site.id}`}/settings?welcome=1`}
-        />
+          icon={<TrailIcon />}
+          title="No visits yet"
+          action={
+            <ActionLink href={`${siteBase}/settings?welcome=1`}>Install the tracker</ActionLink>
+          }
+        >
+          Once your tracker is installed, this report will show which channels bring people to your
+          site.
+        </EmptyState>
       ) : (
         <>
-          <section className={styles.report} aria-label={`${tabLabel(tab)} report`}>
-            <div className={styles.reportHeader}>
-              <div>
-                <h3>{reportTitle(tab, utmField)}</h3>
-                <p>
-                  {formatNumber(report.totalVisitors)} visitors ·{" "}
-                  {formatNumber(report.totalSessions)} sessions
-                </p>
-              </div>
-              {report.hasMore && limit === 10 ? (
-                <Link
-                  className={styles.moreLink}
-                  href={withParams(basePath, period, { limit: "50", referrer })}
-                >
+          <ShareSummary
+            title={title}
+            totalVisitors={report.totalVisitors}
+            totalSessions={report.totalSessions}
+            change={percentChange(report.totalVisitors, report.previousVisitors)}
+            segments={buildSegments(
+              report.items,
+              tab === "ai_assistants" ? "Other traffic" : "Other",
+            )}
+          />
+
+          <Panel
+            label={`${tabLabel(tab)} report`}
+            order={1}
+            toolbar={
+              <>
+                <LinkTabs
+                  label="Source reports"
+                  current={tab}
+                  tabs={TABS.map((item) => ({
+                    key: item.key,
+                    label: item.label,
+                    href: tabHref(basePath, range, item.key, utmField),
+                  }))}
+                />
+                {tab === "utm" ? (
+                  <LinkTabs
+                    label="UTM dimension"
+                    current={utmField}
+                    tabs={UTM_FIELDS.map((field) => ({
+                      key: field.key,
+                      label: field.label,
+                      href: `${basePath}?${new URLSearchParams({ range: rangeKey(range), tab, utm: field.key }).toString()}`,
+                    }))}
+                  />
+                ) : null}
+              </>
+            }
+            footer={
+              report.hasMore && limit === 10 ? (
+                <PillLink href={withParams(basePath, period, { limit: "50", referrer })}>
                   Show all
-                </Link>
+                </PillLink>
               ) : limit === 50 ? (
-                <Link
-                  className={styles.moreLink}
-                  href={withParams(basePath, period, { limit: null, referrer })}
-                >
+                <PillLink href={withParams(basePath, period, { limit: null, referrer })}>
                   Show top 10
-                </Link>
-              ) : null}
-            </div>
-
-            <div className={styles.tableScroll}>
-              <table className={`${styles.table} ${styles.sourceTable}`}>
-                <thead>
-                  <tr>
-                    <th scope="col">Source</th>
-                    <th scope="col">Visitors</th>
-                    <th scope="col">Sessions</th>
-                    <th scope="col">Bounce rate</th>
-                    <th scope="col">Avg. duration</th>
-                    <th scope="col">Visitor share</th>
-                    <th scope="col">Change</th>
-                    <th scope="col">
-                      Revenue{report.revenueCurrency ? ` (${report.revenueCurrency})` : ""}
-                    </th>
-                    <th scope="col">Paying customers</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.items.map((item) => (
-                    <SourceRow
-                      key={item.key}
-                      item={item}
-                      tab={tab}
-                      selected={referrer === item.key}
-                      basePath={basePath}
-                      period={period}
-                      limit={limit}
-                      revenueCurrency={report.revenueCurrency}
-                    />
-                  ))}
-                </tbody>
-              </table>
-              {report.items.length === 0 && (
-                <div className={styles.noRows}>
-                  <strong>No AI assistant visits in this range</strong>
-                  <span>When an AI assistant sends a visitor, it will appear here.</span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {tab === "referrers" && referrer && (
-            <LandingPages
-              basePath={basePath}
-              period={period}
-              referrer={referrer}
-              items={landingPages}
-              haveMore={landingPagesHaveMore}
-              limit={limit}
-            />
-          )}
+                </PillLink>
+              ) : null
+            }
+          >
+            <FadeSwap k={`${tab}:${tab === "utm" ? utmField : ""}`}>
+              <BarList
+                variant="sources"
+                columns={[
+                  { label: "Visitors" },
+                  { label: "Change" },
+                  { label: "Bounce", hideOnMobile: true },
+                  { label: "Time", hideOnMobile: true },
+                  { label: "Revenue" },
+                  { label: "Paying", hideOnMobile: true },
+                ]}
+                empty={
+                  tab === "ai_assistants"
+                    ? "No AI assistant visits in this range. When an AI assistant sends a visitor, it will appear here."
+                    : "No visits in this range."
+                }
+                items={buildRows({ report, tab, basePath, period, limit, referrer })}
+              />
+            </FadeSwap>
+          </Panel>
         </>
       )}
+
+      {showReferrer ? (
+        <LandingDialog
+          referrer={referrer}
+          items={landingPages}
+          closeHref={withParams(basePath, period, { limit: limit === 50 ? "50" : null })}
+          moreHref={
+            landingPagesHaveMore && limit === 10
+              ? withParams(basePath, period, { limit: "50", referrer })
+              : limit === 50 && landingPages.length > 10
+                ? withParams(basePath, period, { limit: null, referrer })
+                : null
+          }
+          moreLabel={limit === 10 ? "Show all landing pages" : "Show top 10"}
+        />
+      ) : null}
     </section>
   );
 }
 
-function SourceRow({
-  item,
+function buildRows({
+  report,
   tab,
-  selected,
   basePath,
   period,
   limit,
-  revenueCurrency,
-}: {
-  item: SourceReportItem;
-  tab: SourcesTab;
-  selected: boolean;
-  basePath: string;
-  period: URLSearchParams;
-  limit: 10 | 50;
-  revenueCurrency: string | null;
-}) {
-  const href = withParams(basePath, period, {
-    limit: limit === 50 ? "50" : null,
-    referrer: item.key,
-    includeReferrer: tab === "referrers",
-  });
-
-  return (
-    <tr className={selected ? styles.selectedRow : undefined}>
-      <th className={styles.sourceCell} scope="row">
-        {tab === "referrers" ? (
-          <Link
-            className={styles.sourceLink}
-            href={href}
-            aria-label={`Show landing pages for ${item.name}`}
-          >
-            <SourceAvatar label={item.name} host={item.host} />
-            <span>{item.name}</span>
-          </Link>
-        ) : (
-          <span className={styles.sourceName}>
-            <SourceAvatar label={item.name} host={item.host} />
-            <span>{item.name}</span>
-          </span>
-        )}
-      </th>
-      <td>{formatNumber(item.visitors)}</td>
-      <td>{formatNumber(item.sessions)}</td>
-      <td>{item.bounceRate === null ? "—" : formatPercent(item.bounceRate)}</td>
-      <td>{formatDuration(item.avgSessionDurationMs)}</td>
-      <td>
-        <div className={styles.shareCell}>
-          <span className={styles.shareBar} aria-hidden="true">
-            <span style={{ width: `${Math.min(100, Math.max(0, item.visitorShare * 100))}%` }} />
-          </span>
-          <span>{formatPercent(item.visitorShare)}</span>
-        </div>
-      </td>
-      <td>
-        <span className={changeClass(item.visitorChange)}>
-          {formatPercentChange(item.visitorChange)}
-        </span>
-        <span className={styles.changeCaption}>visitors</span>
-      </td>
-      <td>{formatMinorMoney(item.revenue, revenueCurrency)}</td>
-      <td>{formatNumber(item.payingCustomers)}</td>
-    </tr>
-  );
-}
-
-function LandingPages({
-  basePath,
-  period,
   referrer,
-  items,
-  haveMore,
-  limit,
 }: {
+  report: SourceReport;
+  tab: SourcesTab;
   basePath: string;
   period: URLSearchParams;
-  referrer: string;
-  items: LandingPageItem[];
-  haveMore: boolean;
   limit: 10 | 50;
-}) {
-  return (
-    <section className={styles.landingPages} aria-label="Landing pages">
-      <div className={styles.reportHeader}>
-        <div>
-          <h3>Landing pages from {referrer === "direct" ? "Direct" : referrer}</h3>
-          <p>First page visited in each session</p>
-        </div>
-        <Link className={styles.clearFilter} href={`${basePath}?${period.toString()}`}>
-          Clear filter
-        </Link>
-      </div>
-      {items.length > 0 ? (
-        <div className={styles.tableScroll}>
-          <table className={`${styles.table} ${styles.landingTable}`}>
-            <thead>
-              <tr>
-                <th scope="col">Landing page</th>
-                <th scope="col">Visitors</th>
-                <th scope="col">Sessions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.path}>
-                  <th scope="row" className={styles.pathCell}>
-                    {item.path}
-                  </th>
-                  <td>{formatNumber(item.visitors)}</td>
-                  <td>{formatNumber(item.sessions)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+  referrer: string | null;
+}): BarItem[] {
+  const maxVisitors = Math.max(...report.items.map((item) => item.visitors), 1);
+  return report.items.map((item) => ({
+    key: item.key,
+    label: item.name,
+    icon: sourceIcon(item, tab),
+    share: item.visitors / maxVisitors,
+    selected: tab === "referrers" && referrer === item.key,
+    ...(tab === "referrers"
+      ? {
+          href: withParams(basePath, period, {
+            limit: limit === 50 ? "50" : null,
+            referrer: item.key,
+            includeReferrer: true,
+          }),
+          hrefLabel: `Show landing pages for ${item.name}`,
+        }
+      : {}),
+    cells: [
+      formatCount(item.visitors),
+      <Change key="change" value={item.visitorChange} />,
+      item.bounceRate === null ? "—" : formatPercent(item.bounceRate),
+      formatDuration(item.avgSessionDurationMs),
+      item.revenue === 0 && item.payingCustomers === 0 ? (
+        <span key="revenue" className={styles.muted}>
+          —
+        </span>
       ) : (
-        <p className={styles.landingEmpty}>
-          No landing pages for this referrer in the selected range.
-        </p>
-      )}
-      {haveMore && limit === 10 && (
-        <Link
-          className={styles.moreLink}
-          href={withParams(basePath, period, { limit: "50", referrer })}
-        >
-          Show all landing pages
-        </Link>
-      )}
-      {limit === 50 && items.length > 10 && (
-        <Link
-          className={styles.moreLink}
-          href={withParams(basePath, period, { limit: null, referrer })}
-        >
-          Show top 10
-        </Link>
-      )}
-    </section>
-  );
+        formatMoney(item.revenue, report.revenueCurrency)
+      ),
+      item.payingCustomers === 0 ? (
+        <span key="paying" className={styles.muted}>
+          —
+        </span>
+      ) : (
+        formatCount(item.payingCustomers)
+      ),
+    ],
+  }));
 }
 
-function EmptyState({ installHref }: { installHref: string }) {
-  return (
-    <section className={styles.emptyState}>
-      <div className={styles.emptyMark} aria-hidden="true">
-        <TrailIcon />
-      </div>
-      <h3>No visits yet</h3>
-      <p>
-        Once your tracker is installed, this report will show which channels bring people to your
-        site.
-      </p>
-      <Link className={styles.installLink} href={installHref}>
-        Install the tracker
-      </Link>
-    </section>
-  );
+function sourceIcon(item: SourceReportItem, tab: SourcesTab) {
+  if (tab === "channels" && isChannelName(item.name)) return <ChannelIcon name={item.name} />;
+  return <SourceIcon source={item.name} host={item.host} compact />;
+}
+
+function buildSegments(items: SourceReportItem[], otherLabel: string): ShareSegment[] {
+  const top = items.slice(0, MAX_SEGMENTS).map((item) => ({
+    key: item.key,
+    label: item.name,
+    visitors: item.visitors,
+    share: item.visitorShare,
+  }));
+  const remainder = 1 - top.reduce((total, segment) => total + segment.share, 0);
+  if (remainder > 0.005) {
+    top.push({
+      key: "__other",
+      label: otherLabel,
+      visitors: 0,
+      share: remainder,
+    });
+  }
+  return top;
 }
 
 function TrailIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
       <path
-        d="M4 18c4.2-.2 4.8-11.8 10.5-11.8 2.2 0 3.8 1.6 3.8 3.8 0 4.2-7.5 4.4-7.5 7.5 0 1.3 1 2.1 2.2 2.1 1.8 0 3-1.2 4.2-2.8"
+        d="M5 24c6-.2 6.4-15 14-15 3 0 5 2.1 5 4.8 0 5.4-10.5 5.6-10.5 9.4 0 1.6 1.2 2.7 3 2.7 2.4 0 4-1.5 5.6-3.7"
         stroke="currentColor"
-        strokeWidth="1.7"
+        strokeWidth="2.1"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
-      <circle cx="4" cy="18" r="1.5" fill="currentColor" />
-      <circle cx="18.3" cy="9.7" r="1.5" fill="currentColor" />
+      <circle cx="5" cy="24" r="1.8" fill="currentColor" />
+      <circle cx="24" cy="13.8" r="1.8" fill="currentColor" />
     </svg>
   );
 }
@@ -370,6 +287,12 @@ function reportTitle(tab: SourcesTab, field: UtmField) {
 
 function tabLabel(tab: SourcesTab) {
   return TABS.find((item) => item.key === tab)?.label ?? "Sources";
+}
+
+function tabHref(basePath: string, range: DateRange, tab: SourcesTab, utmField: UtmField) {
+  const params = new URLSearchParams({ range: rangeKey(range), tab });
+  if (tab === "utm") params.set("utm", utmField);
+  return `${basePath}?${params.toString()}`;
 }
 
 function withParams(
@@ -396,42 +319,4 @@ function rangeKey(range: DateRange): string {
     "Last 90 days": "90d",
   };
   return values[range.label] ?? "7d";
-}
-
-function changeClass(value: number | null) {
-  if (value === null || value === 0) return styles.changeNeutral;
-  return value > 0 ? styles.changePositive : styles.changeNegative;
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("en-US").format(value);
-}
-
-function formatMinorMoney(amount: number, currency: string | null) {
-  if (!currency) return "—";
-  try {
-    const format = new Intl.NumberFormat(undefined, { style: "currency", currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(amount / 10 ** digits);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
-
-function formatPercent(value: number) {
-  const percent = value * 100;
-  return `${percent < 10 && percent % 1 !== 0 ? percent.toFixed(1) : Math.round(percent)}%`;
-}
-
-function formatDuration(milliseconds: number | null) {
-  if (milliseconds === null) return "—";
-  const seconds = Math.max(0, Math.round(milliseconds / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  if (minutes < 60)
-    return remainingSeconds > 0 ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
 }
