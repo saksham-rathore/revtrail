@@ -25,7 +25,14 @@ const data: RevenueDashboardData = {
   payingCustomers: { current: 2, previous: 1, change: 100 },
   conversionRate: { current: 1 / 6, previous: 0.1, change: 67 },
   averageRevenuePerCustomer: { current: 500, previous: 800, change: -38 },
-  series: [{ day: "2026-11-10", label: "Nov 10", revenue: 1_000 }],
+  series: [
+    {
+      day: "2026-11-10",
+      timestamp: "2026-11-10T00:00:00.000Z",
+      label: "Nov 10",
+      revenue: 1_000,
+    },
+  ],
   sources: [{ channel: "Paid", referrer: "linkedin.com", revenue: 1_000, payingCustomers: 2 }],
   landingPages: [{ path: "/pricing", revenue: 1_000, payingCustomers: 2 }],
   recentPayments: [
