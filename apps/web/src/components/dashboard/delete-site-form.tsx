@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import { Button, Field, Form, Input, Notice, Section } from "@/components/dashboard/ui";
+import styles from "./delete-site-form.module.css";
 
 type Site = { id: string; domain: string };
 
-export function DeleteSiteForm({ site }: { site: Site }) {
+export function DeleteSiteForm({ site, index = 3 }: { site: Site; index?: number }) {
   const router = useRouter();
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
@@ -35,36 +37,45 @@ export function DeleteSiteForm({ site }: { site: Site }) {
     }
   }
 
+  const matches = confirmation === site.domain;
   return (
-    <form className="delete-form" onSubmit={submit}>
-      <p className="dashboard-help">
-        Type <strong>{site.domain}</strong> to confirm. All analytics data for this site will be
-        deleted.
-      </p>
-      <div className="delete-confirm-row">
-        <div className="dashboard-field">
-          <label htmlFor="delete-domain">Confirm domain</label>
-          <input
-            id="delete-domain"
-            className="dashboard-input"
-            autoComplete="off"
-            value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value)}
-          />
+    <Form onSubmit={submit}>
+      <Section
+        id="danger"
+        index={index}
+        tone="danger"
+        title="Danger zone"
+        description="Delete this site and its analytics data. This action can’t be undone."
+      >
+        <div className={styles.row}>
+          <Field
+            label="Confirm domain"
+            htmlFor="delete-domain"
+            help={
+              <>
+                Type <strong>{site.domain}</strong> to confirm. All analytics data for this site
+                will be deleted.
+              </>
+            }
+          >
+            <Input
+              id="delete-domain"
+              autoComplete="off"
+              placeholder={site.domain}
+              value={confirmation}
+              onChange={(event) => setConfirmation(event.target.value)}
+            />
+          </Field>
+          <Button type="submit" variant="danger" loading={deleting} disabled={!matches}>
+            {deleting ? "Deleting…" : "Delete site"}
+          </Button>
         </div>
-        <button
-          className="dashboard-button dashboard-button-danger"
-          type="submit"
-          disabled={deleting || confirmation !== site.domain}
-        >
-          {deleting ? "Deleting…" : "Delete site"}
-        </button>
-      </div>
-      {error && (
-        <p className="dashboard-error" role="alert">
-          {error}
-        </p>
-      )}
-    </form>
+        {error && (
+          <div className={styles.error}>
+            <Notice tone="danger">{error}</Notice>
+          </div>
+        )}
+      </Section>
+    </Form>
   );
 }

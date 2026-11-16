@@ -1,0 +1,20 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px;
+}
+.row > button {
+  margin-top: 22px;
+}
+.error {
+  margin-top: 14px;
+}
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row > button {
+    margin-top: 0;
+  }
+}
