@@ -266,6 +266,9 @@ describe("migrated query integration and tenant isolation", () => {
       sessions: { current: 2, previous: 1 },
       bounceRate: { current: 0.5, previous: 1 },
       avgDuration: { current: 240_000, previous: null },
+      revenue: { current: 0, previous: 0 },
+      revenuePerVisitor: { current: 0, previous: 0 },
+      revenueCurrency: null,
     });
     expect(overview.panels.entryPages.map(({ key, count }) => ({ key, count }))).toEqual([
       { key: "/landing", count: 1 },
@@ -285,6 +288,10 @@ describe("migrated query integration and tenant isolation", () => {
     const eventOverview = await getEventsOverview(db, "site_a", range);
     expect(eventOverview).toEqual({
       totalVisitors: 2,
+      totalEvents: 2,
+      previousTotalEvents: 1,
+      uniqueVisitors: 1,
+      previousUniqueVisitors: 1,
       averageTimeOnPageMs: 4_000,
       events: [{ name: "signup", count: 2, uniqueVisitors: 1, previousCount: 1 }],
       hasMore: false,
@@ -394,6 +401,7 @@ describe("migrated query integration and tenant isolation", () => {
       { name: "live_action", path: "/live" },
       { name: null, path: "/live" },
     ]);
+    expect(snapshot.events.map(({ type }) => type)).toEqual(["custom", "pageview"]);
     expect(snapshot.pageviewMinutes).toHaveLength(30);
   });
 });
