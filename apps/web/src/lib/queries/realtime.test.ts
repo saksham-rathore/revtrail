@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fillPageviewMinutes, flagEmoji } from "@/lib/queries/realtime";
+import {
+  fillPageviewMinutes,
+  flagEmoji,
+  mapRealtimeEventType,
+  normalizeRealtimeEvent,
+} from "@/lib/queries/realtime";
 
 describe("realtime helpers", () => {
   it("fills missing pageview minutes with zeroes", () => {
@@ -19,5 +24,33 @@ describe("realtime helpers", () => {
     expect(flagEmoji("us")).toBe("🇺🇸");
     expect(flagEmoji("XX")).toBe("🇽🇽");
     expect(flagEmoji(null)).toBe("🌐");
+  });
+
+  it("preserves pageview and revenue event types from the realtime loader", () => {
+    expect(mapRealtimeEventType("pageview")).toBe("pageview");
+    expect(mapRealtimeEventType("revenue")).toBe("revenue");
+    expect(mapRealtimeEventType("unknown-type")).toBe("other");
+  });
+
+  it("keeps refund amounts and currency on realtime events", () => {
+    expect(
+      normalizeRealtimeEvent({
+        id: "refund-1",
+        type: "revenue",
+        path: "/checkout",
+        name: "refund",
+        amount: "-2900",
+        currency: "USD ",
+        ts: "2026-11-15T10:00:00.000Z",
+        country: "US",
+        device: "desktop",
+        browser: "Chrome",
+      }),
+    ).toMatchObject({
+      type: "revenue",
+      name: "refund",
+      amount: -2900,
+      currency: "USD",
+    });
   });
 });

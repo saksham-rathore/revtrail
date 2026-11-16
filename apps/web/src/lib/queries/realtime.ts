@@ -5,15 +5,29 @@ export { flagEmoji } from "@/lib/flag-emoji";
 type Database = Awaited<ReturnType<typeof import("@/lib/db").getDb>>;
 
 export type PageviewMinute = { minuteMs: number; label: string; count: number };
+export type RealtimeEventType =
+  | "pageview"
+  | "custom"
+  | "engagement"
+  | "identify"
+  | "revenue"
+  | "other";
 export type RealtimeEvent = {
   id: string;
-  type: string;
+  type: RealtimeEventType;
   path: string;
   name: string | null;
+  amount: number | null;
+  currency: string | null;
   ts: string;
   country: string | null;
   device: string | null;
   browser: string | null;
+};
+
+type RawRealtimeEvent = Omit<RealtimeEvent, "type" | "amount"> & {
+  type: string;
+  amount: number | string | null;
 };
 
 export type RealtimeSnapshot = {
@@ -36,7 +50,7 @@ type RawSnapshot = {
   topPages: { path: string; count: number | string }[] | null;
   topSources: { source: string; visitors: number | string }[] | null;
   countries: { code: string; visitors: number | string }[] | null;
-  events: RealtimeEvent[] | null;
+  events: RawRealtimeEvent[] | null;
   lastEventAt: Date | string | null;
 };
 
@@ -75,8 +89,10 @@ export async function getRealtimeSnapshot(
   siteId: string,
   siteCreatedAt: Date,
   timezone: string,
+  now = new Date(),
 ): Promise<RealtimeSnapshot> {
   const siteCreatedAtIso = siteCreatedAt.toISOString();
+  const nowIso = now.toISOString();
   const [row] = await db.execute<RawSnapshot>(sql`
     with recent_events as materialized (
       select
@@ -87,6 +103,8 @@ export async function getRealtimeSnapshot(
         e.type,
         e.name,
         e.path,
+        e.revenue_amount,
+        e.currency,
         s.referrer_host,
         nullif(trim(s.country), '') as country,
         s.device,
@@ -94,8 +112,8 @@ export async function getRealtimeSnapshot(
       from events e
       left join sessions s on s.site_id = e.site_id and s.session_id = e.session_id
       where e.site_id = ${siteId}
-        and e.ts > now() - interval '30 minutes'
-        and e.ts <= now()
+        and e.ts > ${nowIso}::timestamptz - interval '30 minutes'
+        and e.ts <= ${nowIso}::timestamptz
     ),
     pageview_buckets as (
       select
@@ -110,13 +128,13 @@ export async function getRealtimeSnapshot(
       from events
       where site_id = ${siteId}
         and ts >= ${siteCreatedAtIso}
-        and ts <= now()
+        and ts <= ${nowIso}::timestamptz
       order by ts desc
       limit 1
     )
     select
-      (floor(extract(epoch from now()) * 1000))::bigint as "nowMs",
-      (select count(distinct visitor_id)::int from recent_events where ts > now() - interval '5 minutes') as "onlineVisitors",
+      (floor(extract(epoch from ${nowIso}::timestamptz) * 1000))::bigint as "nowMs",
+      (select count(distinct visitor_id)::int from recent_events where ts > ${nowIso}::timestamptz - interval '5 minutes') as "onlineVisitors",
       (select count(*)::int from recent_events where type = 'pageview') as pageviews,
       coalesce((
         select jsonb_agg(jsonb_build_object('minuteMs', minute_ms, 'count', count) order by minute_ms)
@@ -168,6 +186,8 @@ export async function getRealtimeSnapshot(
           'type', type,
           'path', path,
           'name', name,
+          'amount', revenue_amount,
+          'currency', currency,
           'ts', ts,
           'country', country,
           'device', device,
@@ -180,7 +200,7 @@ export async function getRealtimeSnapshot(
       (select ts from last_event) as "lastEventAt"
   `);
 
-  const now = new Date(Number(row?.nowMs ?? Date.now()));
+  const snapshotNow = new Date(Number(row?.nowMs ?? now.getTime()));
   const countries = (row?.countries ?? []).map(({ code, visitors }) => ({
     code,
     name: countryName(code),
@@ -190,17 +210,40 @@ export async function getRealtimeSnapshot(
   return {
     onlineVisitors: Number(row?.onlineVisitors ?? 0),
     pageviews: Number(row?.pageviews ?? 0),
-    pageviewMinutes: fillPageviewMinutes(now, row?.minutes ?? [], timezone),
+    pageviewMinutes: fillPageviewMinutes(snapshotNow, row?.minutes ?? [], timezone),
     topPages: (row?.topPages ?? []).map(({ path, count }) => ({ path, count: Number(count) })),
     topSources: (row?.topSources ?? []).map(({ source, visitors }) => ({
       source,
       visitors: Number(visitors),
     })),
     countries,
-    events: row?.events ?? [],
+    events: (row?.events ?? []).map(normalizeRealtimeEvent),
     lastEventAt: row?.lastEventAt ? toIsoString(row.lastEventAt) : null,
-    updatedAt: now.toISOString(),
+    updatedAt: snapshotNow.toISOString(),
   };
+}
+
+export function normalizeRealtimeEvent(event: RawRealtimeEvent): RealtimeEvent {
+  return {
+    ...event,
+    type: mapRealtimeEventType(event.type),
+    amount: event.amount === null ? null : Number(event.amount),
+    currency: event.currency?.trim() || null,
+    ts: toIsoString(event.ts),
+  };
+}
+
+export function mapRealtimeEventType(type: string): RealtimeEventType {
+  switch (type) {
+    case "pageview":
+    case "custom":
+    case "engagement":
+    case "identify":
+    case "revenue":
+      return type;
+    default:
+      return "other";
+  }
 }
 
 function countryName(code: string): string {
