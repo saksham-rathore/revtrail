@@ -47,7 +47,12 @@ export type RecentRevenuePayment = {
   occurredAt: Date;
 };
 
-export type RevenueSeriesPoint = { day: string; label: string; revenue: number };
+export type RevenueSeriesPoint = {
+  day: string;
+  timestamp: string;
+  label: string;
+  revenue: number;
+};
 
 export type RevenueDashboardData = {
   hasRevenue: boolean;
@@ -75,7 +80,12 @@ type CurrencyRecord = {
 };
 
 type VisitorRecord = { current_visitors: number | string; previous_visitors: number | string };
-type SeriesRecord = { day: string; label: string; revenue: number | string };
+type SeriesRecord = {
+  day: string;
+  timestamp: Date | string;
+  label: string;
+  revenue: number | string;
+};
 type SourceRecord = {
   channel: string;
   referrer: string;
@@ -282,6 +292,7 @@ async function getRevenueSeries(
     )
     SELECT
       to_char(days.day, 'YYYY-MM-DD') AS day,
+      days.day::timestamp AT TIME ZONE ${timezone} AS timestamp,
       to_char(days.day, 'Mon DD') AS label,
       COALESCE(daily_revenue.revenue, 0)::bigint AS revenue
     FROM days
@@ -289,7 +300,14 @@ async function getRevenueSeries(
     ORDER BY days.day
   `;
   const records = (await db.execute(query)) as unknown as SeriesRecord[];
-  return records.map((record) => ({ ...record, revenue: Number(record.revenue) }));
+  return records.map((record) => ({
+    ...record,
+    timestamp:
+      record.timestamp instanceof Date
+        ? record.timestamp.toISOString()
+        : new Date(record.timestamp).toISOString(),
+    revenue: Number(record.revenue),
+  }));
 }
 
 async function getRevenueBySource(

@@ -208,6 +208,9 @@ describe("revenue dashboard queries", () => {
     });
     expect(firstTouch.series).toHaveLength(7);
     expect(firstTouch.series.find((point) => point.day === "2026-11-10")?.revenue).toBe(10_000);
+    expect(firstTouch.series.find((point) => point.day === "2026-11-10")?.timestamp).toBe(
+      "2026-11-10T00:00:00.000Z",
+    );
     expect(firstTouch.series.find((point) => point.day === "2026-11-11")?.revenue).toBe(-2_500);
     expect(firstTouch.sources).toContainEqual({
       channel: "Search",
