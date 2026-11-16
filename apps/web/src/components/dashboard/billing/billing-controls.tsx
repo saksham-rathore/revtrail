@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button, useToast } from "@/components/dashboard/ui";
 import type { PlanId } from "@/lib/plans";
 import styles from "./billing.module.css";
 
@@ -10,24 +11,25 @@ export function BillingControls({
   label,
   plan,
   disabled = false,
-  className,
+  variant = "primary",
+  block = false,
 }: {
   action: "checkout" | "change" | "portal";
   label: string;
   plan?: PlanId;
   disabled?: boolean;
-  className: string;
+  variant?: "primary" | "secondary";
+  block?: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   async function submit() {
     if (disabled || pending) return;
     setPending(true);
     setError("");
-    setMessage("");
     try {
       const endpoint =
         action === "portal"
@@ -50,7 +52,7 @@ export function BillingControls({
         window.location.assign(result.url);
         return;
       }
-      setMessage(
+      toast(
         result.scheduled
           ? "Plan change scheduled for your next billing date."
           : "Your plan change was submitted.",
@@ -65,17 +67,18 @@ export function BillingControls({
 
   return (
     <div className={styles.controlWrap}>
-      <button className={className} type="button" onClick={submit} disabled={disabled || pending}>
+      <Button
+        variant={variant}
+        block={block}
+        onClick={submit}
+        disabled={disabled}
+        loading={pending}
+      >
         {pending ? "Please wait…" : label}
-      </button>
+      </Button>
       {error && (
-        <span className="dashboard-error" role="alert">
+        <span className={styles.controlError} role="alert">
           {error}
-        </span>
-      )}
-      {message && (
-        <span className="dashboard-help" role="status">
-          {message}
         </span>
       )}
     </div>

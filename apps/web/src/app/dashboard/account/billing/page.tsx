@@ -1,5 +1,4 @@
-import Link from "next/link";
-import styles from "@/components/dashboard/billing/billing.module.css";
+import { AccountHeading } from "@/components/dashboard/account/account-frame";
 import { BillingView } from "@/components/dashboard/billing/billing-view";
 import { getDb } from "@/lib/db";
 import { getPlan } from "@/lib/plans";
@@ -12,19 +11,11 @@ export default async function BillingPage() {
   const plans = BILLING_PLAN_IDS.map((id) => getPlan(id));
 
   return (
-    <div className={`revtrail-dashboard ${styles.screen}`}>
-      <header className={styles.topbar}>
-        <Link href="/dashboard/account" className={styles.backLink}>
-          Account settings
-        </Link>
-      </header>
-      <main className={styles.content}>
-        <div className={styles.heading}>
-          <h1>Billing and usage</h1>
-          <p>Review your plan, monthly event usage, and billing details.</p>
-        </div>
-        <BillingView overview={overview} plans={plans} />
-      </main>
-    </div>
+    <>
+      <AccountHeading title="Billing and usage">
+        Review your plan, monthly event usage, and billing details.
+      </AccountHeading>
+      <BillingView overview={overview} plans={plans} />
+    </>
   );
 }

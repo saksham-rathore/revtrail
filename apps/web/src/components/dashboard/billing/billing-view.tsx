@@ -1,7 +1,9 @@
+import { Badge, CheckIcon, Inner, Notice, Section, SettingsStack } from "@/components/dashboard/ui";
 import type { PlanConfig } from "@/lib/plans";
 import type { BillingOverview } from "@/lib/queries/billing";
 import styles from "./billing.module.css";
 import { BillingControls } from "./billing-controls";
+import { SiteUsage, UsageMeter } from "./usage-meter";
 
 export function BillingView({
   overview,
@@ -10,99 +12,86 @@ export function BillingView({
   overview: BillingOverview;
   plans: PlanConfig[];
 }) {
-  const usagePercent = Math.min(100, (overview.events / overview.plan.eventsPerMonth) * 100);
   const renewalDate = overview.subscription?.currentPeriodEnd
     ? new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(
         new Date(overview.subscription.currentPeriodEnd),
       )
     : null;
+  const onHold = overview.subscription?.status === "on_hold";
 
   return (
-    <div className={styles.layout}>
-      {(overview.overLimit || overview.subscription?.status === "on_hold") && (
-        <section className={`${styles.banner} ${styles.warning}`} role="status">
+    <SettingsStack>
+      {(overview.overLimit || onHold) && (
+        <Notice tone="warning" role="status">
           <strong>
-            {overview.subscription?.status === "on_hold"
-              ? "Your subscription is on hold."
-              : "You’re over your monthly event allowance."}
-          </strong>
-          <span>
-            {overview.subscription?.status === "on_hold"
-              ? "Update your payment method in Manage billing to restore your plan."
-              : "New events are paused until your next month or a plan upgrade."}
-          </span>
-        </section>
+            {onHold ? "Your subscription is on hold." : "You’re over your monthly event allowance."}
+          </strong>{" "}
+          {onHold
+            ? "Update your payment method in Manage billing to restore your plan."
+            : "New events are paused until your next month or a plan upgrade."}
+        </Notice>
       )}
 
-      <section className={`dashboard-card ${styles.summary}`}>
-        <div>
-          <h2>{overview.plan.name}</h2>
-          <p className={styles.planPrice}>
-            {overview.plan.monthlyPriceUsd === 0
-              ? "Free"
-              : `$${overview.plan.monthlyPriceUsd} / month`}
-            {overview.subscription?.status && (
-              <span className={styles.status}>{formatStatus(overview.subscription.status)}</span>
-            )}
-          </p>
-          {renewalDate && (
-            <p className={styles.period}>
-              {overview.subscription?.cancelAtPeriodEnd ? "Cancels" : "Renews"} {renewalDate}
-            </p>
-          )}
-        </div>
-        <BillingControls
-          action="portal"
-          disabled={!overview.subscription?.dodoCustomerId}
-          label="Manage billing"
-          className="dashboard-button dashboard-button-secondary"
-        />
-      </section>
-
-      <section className={`dashboard-card ${styles.usageCard}`}>
-        <div className={styles.sectionHeader}>
+      <Section
+        index={0}
+        title="Current plan"
+        description="Update your payment method and download invoices in the billing portal."
+      >
+        <div className={styles.summary}>
           <div>
-            <h2>This month’s usage</h2>
-            <p>UTC month · {overview.month}</p>
-          </div>
-          <strong>
-            {overview.events.toLocaleString()}{" "}
-            <span>/ {overview.plan.eventsPerMonth.toLocaleString()}</span>
-          </strong>
-        </div>
-        <div
-          className={styles.progress}
-          role="progressbar"
-          aria-label="Monthly events used"
-          aria-valuemin={0}
-          aria-valuemax={overview.plan.eventsPerMonth}
-          aria-valuenow={Math.min(overview.events, overview.plan.eventsPerMonth)}
-        >
-          <span style={{ width: `${usagePercent}%` }} />
-        </div>
-        <div className={styles.siteUsageList}>
-          {overview.sites.map((site) => (
-            <div className={styles.siteUsageRow} key={site.id}>
-              <div>
-                <strong>{site.name}</strong>
-                <span>{site.domain}</span>
-              </div>
-              <strong>{site.events.toLocaleString()}</strong>
+            <div className={styles.planName}>
+              <h3>{overview.plan.name}</h3>
+              {overview.subscription?.status && (
+                <Badge tone={overview.subscription.status === "active" ? "success" : "neutral"}>
+                  {formatStatus(overview.subscription.status)}
+                </Badge>
+              )}
             </div>
-          ))}
-          {overview.sites.length === 0 && (
-            <p className="dashboard-help">Create a site to start tracking monthly usage.</p>
-          )}
-        </div>
-      </section>
-
-      <section className={styles.plansSection}>
-        <div className={styles.sectionHeader}>
-          <div>
-            <h2>Choose a plan</h2>
-            <p>Choose the event and site allowance that fits your needs.</p>
+            <p className={styles.planPrice}>
+              {overview.plan.monthlyPriceUsd === 0
+                ? "Free"
+                : `$${overview.plan.monthlyPriceUsd} / month`}
+              {renewalDate && (
+                <span>
+                  {" · "}
+                  {overview.subscription?.cancelAtPeriodEnd ? "Cancels" : "Renews"} {renewalDate}
+                </span>
+              )}
+            </p>
           </div>
+          <BillingControls
+            action="portal"
+            disabled={!overview.subscription?.dodoCustomerId}
+            label="Manage billing"
+            variant="secondary"
+          />
         </div>
+      </Section>
+
+      <Section
+        index={1}
+        title="This month’s usage"
+        description={`UTC month · ${overview.month}`}
+        plain
+      >
+        <Inner>
+          <UsageMeter events={overview.events} limit={overview.plan.eventsPerMonth} />
+        </Inner>
+        <Inner>
+          {overview.sites.length > 0 ? (
+            <SiteUsage sites={overview.sites} />
+          ) : (
+            <p className={styles.noSites}>Create a site to start tracking monthly usage.</p>
+          )}
+        </Inner>
+      </Section>
+
+      <Section
+        index={2}
+        title="Choose a plan"
+        description="Choose the event and site allowance that fits your needs."
+        plain
+      >
         <div className={styles.planGrid}>
           {plans.map((plan) => {
             const isCurrent = overview.plan.id === plan.id;
@@ -120,24 +109,21 @@ export function BillingView({
                 ? "Upgrade"
                 : "Downgrade";
             return (
-              <article
-                className={`dashboard-card ${styles.planCard}${plan.id === "growth" ? ` ${styles.featured}` : ""}`}
-                key={plan.id}
-              >
+              <article className={styles.planCard} data-current={isCurrent} key={plan.id}>
                 <div className={styles.planTop}>
-                  <div>
-                    <h3>{plan.name}</h3>
-                    <p>
-                      {plan.monthlyPriceUsd === 0 ? "Free" : `$${plan.monthlyPriceUsd}`}
-                      {plan.monthlyPriceUsd > 0 && <span> / month</span>}
-                    </p>
-                  </div>
-                  {isCurrent && <span className={styles.currentBadge}>Current</span>}
+                  <h3>{plan.name}</h3>
+                  {isCurrent && <Badge tone="accent">Current</Badge>}
                 </div>
+                <p className={styles.price}>
+                  ${plan.monthlyPriceUsd}
+                  <span> / month</span>
+                </p>
                 <ul>
-                  <li>{plan.eventsPerMonth.toLocaleString()} events / month</li>
                   <li>
-                    {plan.siteLimit} {plan.siteLimit === 1 ? "site" : "sites"}
+                    <CheckIcon /> {plan.eventsPerMonth.toLocaleString("en-US")} events / month
+                  </li>
+                  <li>
+                    <CheckIcon /> {plan.siteLimit} {plan.siteLimit === 1 ? "site" : "sites"}
                   </li>
                 </ul>
                 <BillingControls
@@ -145,16 +131,15 @@ export function BillingView({
                   disabled={isCurrent || (action === "checkout" && plan.id === "free")}
                   label={actionLabel}
                   plan={plan.id}
-                  className={
-                    isCurrent ? "dashboard-button dashboard-button-secondary" : "dashboard-button"
-                  }
+                  variant={isCurrent ? "secondary" : "primary"}
+                  block
                 />
               </article>
             );
           })}
         </div>
-      </section>
-    </div>
+      </Section>
+    </SettingsStack>
   );
 }
 
