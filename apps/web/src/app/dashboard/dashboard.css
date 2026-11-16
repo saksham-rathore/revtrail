@@ -1,42 +1,24 @@
 .revtrail-dashboard {
-  --dash-bg: #f6f8f7;
-  --dash-panel: #ffffff;
-  --dash-sidebar: #f1f5f3;
-  --dash-ink: #182521;
-  --dash-muted: #63716c;
-  --dash-border: #dfe7e3;
-  --dash-soft-border: #e8eeeb;
-  --dash-accent: #147a62;
-  --dash-accent-hover: #0e684f;
-  --dash-accent-soft: #e5f2ed;
-  --dash-danger: #b33e39;
-  --dash-danger-soft: #fff2f0;
+  --dash-bg: var(--background);
+  --dash-panel: var(--card-inner);
+  --dash-sidebar: var(--sidebar);
+  --dash-ink: var(--foreground);
+  --dash-muted: var(--muted-foreground);
+  --dash-border: var(--card-border);
+  --dash-soft-border: var(--card-border);
+  --dash-accent: var(--accent);
+  --dash-accent-hover: var(--accent);
+  --dash-accent-soft: var(--bar-pages);
+  --dash-danger: var(--danger);
+  --dash-danger-soft: var(--bar-sources);
   min-height: 100vh;
   background: var(--dash-bg);
   color: var(--dash-ink);
   font-family: Geist, Inter, ui-sans-serif, system-ui, sans-serif;
-  color-scheme: light;
+  color-scheme: inherit;
   font-size: 14px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-color-scheme: dark) {
-  .revtrail-dashboard {
-    --dash-bg: #111916;
-    --dash-panel: #18211e;
-    --dash-sidebar: #151e1b;
-    --dash-ink: #e7efeb;
-    --dash-muted: #a1b0a9;
-    --dash-border: #2b3933;
-    --dash-soft-border: #23312b;
-    --dash-accent: #55b697;
-    --dash-accent-hover: #71c5a8;
-    --dash-accent-soft: #1e3b31;
-    --dash-danger: #f08c81;
-    --dash-danger-soft: #3a211f;
-    color-scheme: dark;
-  }
 }
 
 .revtrail-dashboard * {
@@ -416,7 +398,7 @@
   border: 1px solid transparent;
   border-radius: 7px;
   background: var(--dash-accent);
-  color: white !important;
+  color: white;
   font-size: 13px;
   font-weight: 620;
   cursor: pointer;
@@ -434,7 +416,7 @@
 .dashboard-button-secondary {
   border-color: var(--dash-border);
   background: var(--dash-panel);
-  color: var(--dash-ink) !important;
+  color: var(--dash-ink);
 }
 .dashboard-button-secondary:hover {
   background: var(--dash-sidebar);
@@ -657,7 +639,7 @@
   height: 9px;
   flex: 0 0 9px;
   border-radius: 50%;
-  background: #cb8a31;
+  background: var(--warning);
   box-shadow: 0 0 0 4px rgb(203 138 49 / 12%);
   animation: status-pulse 1.8s ease-in-out infinite;
 }
@@ -873,7 +855,7 @@
     width: 124px;
     height: 34px;
     padding-left: 8px;
-    font-size: 11px !important;
+    font-size: 11px;
   }
   .user-menu-name {
     display: none;
@@ -916,7 +898,7 @@
   }
   .range-select {
     width: 107px;
-    font-size: 10px !important;
+    font-size: 10px;
   }
   .dashboard-content {
     padding-inline: 12px;
