@@ -14,16 +14,24 @@ export type EventSummary = {
 
 export type EventOverview = {
   totalVisitors: number;
+  totalEvents: number;
+  previousTotalEvents: number;
+  uniqueVisitors: number;
+  previousUniqueVisitors: number;
   averageTimeOnPageMs: number | null;
   events: EventSummary[];
   hasMore: boolean;
 };
 
-export type EventBucket = { label: string; count: number };
+export type EventBucket = { timestamp: string; label: string; count: number };
 export type PropertyBreakdown = { key: string; values: { value: string; count: number }[] };
 
 type RawOverview = {
   totalVisitors: number | string;
+  totalEvents: number | string;
+  previousTotalEvents: number | string;
+  uniqueVisitors: number | string;
+  previousUniqueVisitors: number | string;
   averageTimeOnPageMs: number | string | null;
   events:
     | {
@@ -47,21 +55,35 @@ export async function getEventsOverview(
   const prevTo = range.prevTo.toISOString();
   const queryLimit = limit === 10 ? 11 : 50;
   const [row] = await db.execute<RawOverview>(sql`
-    with event_counts as (
+    with scoped_custom_events as materialized (
+      select ts, name, visitor_id
+      from events
+      where site_id = ${siteId}
+        and type = 'custom'
+        and ts >= ${prevFrom}
+        and ts < ${to}
+    ), event_totals as (
+      select
+        count(*) filter (where ts >= ${from} and ts < ${to})::int as "totalEvents",
+        count(*) filter (where ts >= ${prevFrom} and ts < ${prevTo})::int as "previousTotalEvents",
+        count(distinct visitor_id) filter (where ts >= ${from} and ts < ${to})::int as "uniqueVisitors",
+        count(distinct visitor_id) filter (where ts >= ${prevFrom} and ts < ${prevTo})::int as "previousUniqueVisitors"
+      from scoped_custom_events
+    ), event_counts as (
       select
         name,
         count(*) filter (where ts >= ${from} and ts < ${to})::int as count,
         count(distinct visitor_id) filter (where ts >= ${from} and ts < ${to})::int as "uniqueVisitors",
         count(*) filter (where ts >= ${prevFrom} and ts < ${prevTo})::int as "previousCount"
-      from events
-      where site_id = ${siteId}
-        and type = 'custom'
-        and name is not null
-        and ts >= ${prevFrom}
-        and ts < ${to}
+      from scoped_custom_events
+      where name is not null
       group by name
     )
     select
+      event_totals."totalEvents",
+      event_totals."previousTotalEvents",
+      event_totals."uniqueVisitors",
+      event_totals."previousUniqueVisitors",
       (select count(distinct visitor_id)::int from sessions
         where site_id = ${siteId} and started_at >= ${from} and started_at < ${to}) as "totalVisitors",
       (select round(avg(duration_ms))::int from events
@@ -81,6 +103,7 @@ export async function getEventsOverview(
           limit ${queryLimit}
         ) ranked_events
       ), '[]'::jsonb) as events
+    from event_totals
   `);
 
   const listedEvents = (row?.events ?? []).map((event) => ({
@@ -92,6 +115,10 @@ export async function getEventsOverview(
 
   return {
     totalVisitors: Number(row?.totalVisitors ?? 0),
+    totalEvents: Number(row?.totalEvents ?? 0),
+    previousTotalEvents: Number(row?.previousTotalEvents ?? 0),
+    uniqueVisitors: Number(row?.uniqueVisitors ?? 0),
+    previousUniqueVisitors: Number(row?.previousUniqueVisitors ?? 0),
     averageTimeOnPageMs: row?.averageTimeOnPageMs == null ? null : Number(row.averageTimeOnPageMs),
     events: listedEvents.slice(0, limit),
     hasMore: limit === 10 && listedEvents.length > 10,
@@ -110,7 +137,11 @@ export async function getEventSeries(
   const unit = range.bucket;
   const step = unit === "hour" ? "interval '1 hour'" : "interval '1 day'";
   const labelFormat = unit === "hour" ? "HH24:00" : "Mon DD";
-  const rows = await db.execute<{ label: string; count: number | string }>(sql`
+  const rows = await db.execute<{
+    timestamp: Date | string;
+    label: string;
+    count: number | string;
+  }>(sql`
     with buckets as (
       select generate_series(
         date_trunc(${unit}, ${from}::timestamptz at time zone ${timezone}),
@@ -125,12 +156,20 @@ export async function getEventSeries(
         and ts >= ${from} and ts < ${to}
       group by 1
     )
-    select to_char(buckets.bucket, ${labelFormat}) as label, coalesce(event_counts.count, 0)::int as count
+    select
+      buckets.bucket at time zone ${timezone} as timestamp,
+      to_char(buckets.bucket, ${labelFormat}) as label,
+      coalesce(event_counts.count, 0)::int as count
     from buckets left join event_counts using (bucket)
     order by buckets.bucket
   `);
 
-  return rows.map(({ label, count }) => ({ label, count: Number(count) }));
+  return rows.map(({ timestamp, label, count }) => ({
+    timestamp:
+      timestamp instanceof Date ? timestamp.toISOString() : new Date(timestamp).toISOString(),
+    label,
+    count: Number(count),
+  }));
 }
 
 export async function getEventProperties(
