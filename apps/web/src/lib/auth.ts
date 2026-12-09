@@ -2,7 +2,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { createDb, schema } from "@revtrail/db";
 import { betterAuth } from "better-auth";
 import { sendEmail } from "@/lib/email";
-import { getEnv } from "@/lib/env";
+import { getEnv, getOAuthProviders } from "@/lib/env";
 import { createSecondaryStorage, getRedis } from "@/lib/redis";
 
 const env = getEnv();
@@ -31,16 +31,7 @@ export const auth = betterAuth({
       enabled: true,
     },
   },
-  socialProviders: {
-    github: {
-      clientId: env.GITHUB_CLIENT_ID,
-      clientSecret: env.GITHUB_CLIENT_SECRET,
-    },
-    google: {
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-    },
-  },
+  socialProviders: getOAuthProviders(),
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,

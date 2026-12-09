@@ -4,10 +4,6 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.string().url(),
-  GITHUB_CLIENT_ID: z.string().min(1),
-  GITHUB_CLIENT_SECRET: z.string().min(1),
-  GOOGLE_CLIENT_ID: z.string().min(1),
-  GOOGLE_CLIENT_SECRET: z.string().min(1),
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
   NEXT_PUBLIC_TRACKER_URL: z.string().url().default("http://localhost:8787"),
@@ -26,10 +22,6 @@ const buildDefaults = {
   DATABASE_URL: "postgres://placeholder:placeholder@localhost:5432/revtrail",
   BETTER_AUTH_SECRET: "placeholder-secret-for-local-development-only-32chars",
   BETTER_AUTH_URL: "http://localhost:3000",
-  GITHUB_CLIENT_ID: "placeholder-github-client-id",
-  GITHUB_CLIENT_SECRET: "placeholder-github-client-secret",
-  GOOGLE_CLIENT_ID: "placeholder-google-client-id",
-  GOOGLE_CLIENT_SECRET: "placeholder-google-client-secret",
   NEXT_PUBLIC_TRACKER_URL: "http://localhost:8787",
   NEXT_PUBLIC_APP_URL: "http://localhost:3000",
   EMAIL_FROM: "Revtrail <hello@yourdomain.com>",
@@ -41,6 +33,28 @@ let cachedEnv: Env | undefined;
 
 function isPlaceholder(value: string) {
   return /placeholder|your[-_ ]|example\.com|change[-_ ]?me|replace[-_ ]?me/i.test(value);
+}
+
+export type OAuthProvider = "github" | "google";
+
+function oauthCredentials(id: string | undefined, secret: string | undefined) {
+  const clientId = id?.trim();
+  const clientSecret = secret?.trim();
+  if (!clientId || !clientSecret || isPlaceholder(clientId) || isPlaceholder(clientSecret)) {
+    return undefined;
+  }
+  return { clientId, clientSecret };
+}
+
+export function getOAuthProviders() {
+  const github = oauthCredentials(process.env.GITHUB_CLIENT_ID, process.env.GITHUB_CLIENT_SECRET);
+  const google = oauthCredentials(process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET);
+  return { ...(github && { github }), ...(google && { google }) };
+}
+
+export function getEnabledOAuthProviders(): OAuthProvider[] {
+  const providers = getOAuthProviders();
+  return (["github", "google"] as const).filter((provider) => providers[provider] !== undefined);
 }
 
 export function getEnv() {
@@ -62,16 +76,6 @@ export function getEnv() {
       (isNextBuild ? buildDefaults.BETTER_AUTH_SECRET : undefined),
     BETTER_AUTH_URL:
       process.env.BETTER_AUTH_URL || (isNextBuild ? buildDefaults.BETTER_AUTH_URL : undefined),
-    GITHUB_CLIENT_ID:
-      process.env.GITHUB_CLIENT_ID || (isNextBuild ? buildDefaults.GITHUB_CLIENT_ID : undefined),
-    GITHUB_CLIENT_SECRET:
-      process.env.GITHUB_CLIENT_SECRET ||
-      (isNextBuild ? buildDefaults.GITHUB_CLIENT_SECRET : undefined),
-    GOOGLE_CLIENT_ID:
-      process.env.GOOGLE_CLIENT_ID || (isNextBuild ? buildDefaults.GOOGLE_CLIENT_ID : undefined),
-    GOOGLE_CLIENT_SECRET:
-      process.env.GOOGLE_CLIENT_SECRET ||
-      (isNextBuild ? buildDefaults.GOOGLE_CLIENT_SECRET : undefined),
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL || undefined,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN || undefined,
     NEXT_PUBLIC_TRACKER_URL:
@@ -94,10 +98,6 @@ export function getEnv() {
     const configuredValues = [
       env.DATABASE_URL,
       env.BETTER_AUTH_URL,
-      env.GITHUB_CLIENT_ID,
-      env.GITHUB_CLIENT_SECRET,
-      env.GOOGLE_CLIENT_ID,
-      env.GOOGLE_CLIENT_SECRET,
       env.UPSTASH_REDIS_REST_URL,
       env.UPSTASH_REDIS_REST_TOKEN,
       env.NEXT_PUBLIC_TRACKER_URL,

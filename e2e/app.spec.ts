@@ -41,6 +41,7 @@ async function signUpAndVerify(
   const logOffset = (await stat(logPath)).size;
 
   await page.goto(`${baseUrl}/signup`);
+  await expect(page.getByRole("button", { name: /^(GitHub|Google)$/ })).toHaveCount(0);
   await page.getByLabel("Name").fill("E2E Analyst");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill("e2e-password-2026");
@@ -332,6 +333,16 @@ test("signup, tracker installation, delayed payment attribution, and tenant acce
   const { context: otherContext, page: otherPage } = await signUpAndVerify(browser, otherEmail);
   const privateSiteResponse = await otherPage.goto(`/dashboard/${ownerSiteId}`);
   expect(privateSiteResponse?.status()).toBe(404);
+
+  const signinContext = await browser.newContext({ userAgent: testUserAgent });
+  const signinPage = await signinContext.newPage();
+  await signinPage.goto("/login");
+  await expect(signinPage.getByRole("button", { name: /^(GitHub|Google)$/ })).toHaveCount(0);
+  await signinPage.getByLabel("Email").fill(ownerEmail);
+  await signinPage.getByRole("textbox", { name: "Password" }).fill("e2e-password-2026");
+  await signinPage.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(signinPage).toHaveURL(new RegExp(`/dashboard/${ownerSiteId}$`));
+  await signinContext.close();
 
   await otherContext.close();
   await ownerContext.close();

@@ -1,5 +1,8 @@
+import { connection } from "next/server";
 import { SignupForm } from "@/components/signup-form";
+import { getEnabledOAuthProviders } from "@/lib/env";
 
-export default function SignupPage() {
-  return <SignupForm />;
+export default async function SignupPage() {
+  await connection();
+  return <SignupForm providers={getEnabledOAuthProviders()} />;
 }

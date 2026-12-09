@@ -12,7 +12,7 @@ Run `bun run test`, `bun run typecheck`, and `bun run lint` for local checks. Ge
 
 ## Environment variables
 
-`.env.example` lists the variables and local defaults. Production requires the values marked **Yes** below. Better Auth also requires non-empty GitHub and Google OAuth client values at runtime.
+`.env.example` lists the variables and local defaults. Production requires the values marked **Yes** below. GitHub and Google sign-in are optional. Each provider needs its own client ID and secret. Email signup and password resets require a working email sender.
 
 ### Web app and auth
 
@@ -21,10 +21,10 @@ Run `bun run test`, `bun run typecheck`, and `bun run lint` for local checks. Ge
 | `DATABASE_URL`             | Postgres connection for the web app, Drizzle, seed scripts, and local tracker tooling. | Yes                    |
 | `BETTER_AUTH_SECRET`       | Session and token signing secret; at least 32 characters.                              | Yes                    |
 | `BETTER_AUTH_URL`          | Public base URL used by Better Auth.                                                   | Yes                    |
-| `GITHUB_CLIENT_ID`         | GitHub OAuth application ID.                                                           | Yes                    |
-| `GITHUB_CLIENT_SECRET`     | GitHub OAuth application secret.                                                       | Yes                    |
-| `GOOGLE_CLIENT_ID`         | Google OAuth application ID.                                                           | Yes                    |
-| `GOOGLE_CLIENT_SECRET`     | Google OAuth application secret.                                                       | Yes                    |
+| `GITHUB_CLIENT_ID`         | GitHub OAuth application ID.                                                           | No                     |
+| `GITHUB_CLIENT_SECRET`     | GitHub OAuth application secret.                                                       | No                     |
+| `GOOGLE_CLIENT_ID`         | Google OAuth application ID.                                                           | No                     |
+| `GOOGLE_CLIENT_SECRET`     | Google OAuth application secret.                                                       | No                     |
 | `UPSTASH_REDIS_REST_URL`   | Upstash REST endpoint for distributed auth and MCP rate limits.                        | Yes                    |
 | `UPSTASH_REDIS_REST_TOKEN` | Upstash REST token.                                                                    | Yes                    |
 | `NEXT_PUBLIC_APP_URL`      | Public app URL used in Dodo webhook and billing links.                                 | Yes                    |

@@ -14,8 +14,9 @@ import {
 import { AuthPage } from "@/components/auth-page";
 import { OAuthButtons } from "@/components/oauth-buttons";
 import { authClient } from "@/lib/auth-client";
+import type { OAuthProvider } from "@/lib/env";
 
-export function SignupForm() {
+export function SignupForm({ providers }: { providers: OAuthProvider[] }) {
   const [error, setError] = useState<string | null>(null);
   const [isComplete, setIsComplete] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -77,8 +78,12 @@ export function SignupForm() {
         </>
       }
     >
-      <OAuthButtons />
-      <Divider>or sign up with email</Divider>
+      {providers.length > 0 && (
+        <>
+          <OAuthButtons providers={providers} />
+          <Divider>or sign up with email</Divider>
+        </>
+      )}
       <form className={styles.form} onSubmit={handleSubmit}>
         <AuthField label="Name">
           {({ id }) => <TextInput id={id} name="name" autoComplete="name" required />}

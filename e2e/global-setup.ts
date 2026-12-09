@@ -45,10 +45,8 @@ function childEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     DATABASE_URL: databaseUrl,
     BETTER_AUTH_SECRET: "revtrail-e2e-only-secret-value-32-characters-long",
     BETTER_AUTH_URL: webUrl,
-    GITHUB_CLIENT_ID: "revtrail-e2e-github-client",
-    GITHUB_CLIENT_SECRET: "revtrail-e2e-github-client-secret",
-    GOOGLE_CLIENT_ID: "revtrail-e2e-google-client",
-    GOOGLE_CLIENT_SECRET: "revtrail-e2e-google-client-secret",
+    GITHUB_CLIENT_ID: "placeholder-github-client-id",
+    GITHUB_CLIENT_SECRET: "placeholder-github-client-secret",
     NEXT_PUBLIC_TRACKER_URL: trackerUrl,
     INTEGRATIONS_ENCRYPTION_KEY: Buffer.alloc(32, 12).toString("base64"),
     CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: databaseUrl,
@@ -76,7 +74,7 @@ async function resetDatabase(): Promise<void> {
 }
 
 async function prepareE2eWorkspace(): Promise<void> {
-  const skippedEntries = new Set([".next", "node_modules"]);
+  const skippedEntries = new Set([".next", ".open-next", "node_modules"]);
   await rm(e2eWorkspaceDirectory, { recursive: true, force: true });
   await cp(sourceWebDirectory, webDirectory, {
     recursive: true,

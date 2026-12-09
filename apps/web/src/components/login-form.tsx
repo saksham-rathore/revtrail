@@ -17,8 +17,9 @@ import {
 import { AuthPage } from "@/components/auth-page";
 import { OAuthButtons } from "@/components/oauth-buttons";
 import { authClient } from "@/lib/auth-client";
+import type { OAuthProvider } from "@/lib/env";
 
-export function LoginForm() {
+export function LoginForm({ providers }: { providers: OAuthProvider[] }) {
   const [error, setError] = useState<string | null>(null);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -92,8 +93,12 @@ export function LoginForm() {
         </>
       }
     >
-      <OAuthButtons />
-      <Divider>or continue with email</Divider>
+      {providers.length > 0 && (
+        <>
+          <OAuthButtons providers={providers} />
+          <Divider>or continue with email</Divider>
+        </>
+      )}
       <form className={styles.form} onSubmit={handleSubmit}>
         <AuthField label="Email">
           {({ id }) => (

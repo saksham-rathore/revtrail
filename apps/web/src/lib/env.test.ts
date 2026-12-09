@@ -67,16 +67,16 @@ describe("getEnv", () => {
     expect(() => getEnv()).toThrow("NEXT_PUBLIC_TRACKER_URL is required in production.");
   });
 
-  it("allows production login configuration without billing or email delivery credentials", async () => {
+  it("allows production login configuration without social login, billing, or email delivery credentials", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("NEXT_PHASE", "");
     vi.stubEnv("DATABASE_URL", "postgres://dbuser:dbpass@localhost:5432/revtrail");
     vi.stubEnv("BETTER_AUTH_SECRET", "a-real-production-secret-with-more-than-32-chars");
     vi.stubEnv("BETTER_AUTH_URL", "https://auth.revtrail.test");
-    vi.stubEnv("GITHUB_CLIENT_ID", "github-client-id");
-    vi.stubEnv("GITHUB_CLIENT_SECRET", "github-client-secret");
-    vi.stubEnv("GOOGLE_CLIENT_ID", "google-client-id");
-    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-client-secret");
+    vi.stubEnv("GITHUB_CLIENT_ID", "placeholder-github-client-id");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "placeholder-github-client-secret");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "");
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.revtrail.test");
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "upstash-production-token");
     vi.stubEnv("NEXT_PUBLIC_TRACKER_URL", "https://tracker.revtrail.test");
@@ -94,8 +94,23 @@ describe("getEnv", () => {
       vi.stubEnv(name, "");
     }
 
-    const { getEnv } = await import("./env");
+    const { getEnv, getEnabledOAuthProviders } = await import("./env");
 
     expect(getEnv().BETTER_AUTH_URL).toBe("https://auth.revtrail.test");
+    expect(getEnabledOAuthProviders()).toEqual([]);
+  });
+
+  it("enables only providers with a complete pair of credentials", async () => {
+    vi.stubEnv("GITHUB_CLIENT_ID", "github-client-id");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-client-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-client-secret");
+
+    const { getOAuthProviders, getEnabledOAuthProviders } = await import("./env");
+
+    expect(getEnabledOAuthProviders()).toEqual(["google"]);
+    expect(getOAuthProviders()).toEqual({
+      google: { clientId: "google-client-id", clientSecret: "google-client-secret" },
+    });
   });
 });

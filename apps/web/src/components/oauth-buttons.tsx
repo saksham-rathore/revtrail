@@ -3,13 +3,15 @@
 import { useState } from "react";
 import authStyles from "@/components/auth/auth.module.css";
 import { signIn } from "@/lib/auth-client";
+import type { OAuthProvider } from "@/lib/env";
 
-type Provider = "github" | "google";
+const providerLabels = { github: "GitHub", google: "Google" };
+const providerIcons = { github: GitHubMark, google: GoogleMark };
 
-export function OAuthButtons() {
-  const [pending, setPending] = useState<Provider | null>(null);
+export function OAuthButtons({ providers }: { providers: OAuthProvider[] }) {
+  const [pending, setPending] = useState<OAuthProvider | null>(null);
 
-  async function start(provider: Provider) {
+  async function start(provider: OAuthProvider) {
     setPending(provider);
     try {
       await signIn.social({ provider, callbackURL: "/dashboard" });
@@ -21,32 +23,25 @@ export function OAuthButtons() {
 
   return (
     <div className={authStyles.oauth}>
-      <button
-        type="button"
-        className={`${authStyles.button} ${authStyles.secondary}`}
-        onClick={() => start("github")}
-        disabled={pending !== null}
-      >
-        {pending === "github" ? (
-          <span className={authStyles.spinner} aria-hidden="true" />
-        ) : (
-          <GitHubMark />
-        )}
-        GitHub
-      </button>
-      <button
-        type="button"
-        className={`${authStyles.button} ${authStyles.secondary}`}
-        onClick={() => start("google")}
-        disabled={pending !== null}
-      >
-        {pending === "google" ? (
-          <span className={authStyles.spinner} aria-hidden="true" />
-        ) : (
-          <GoogleMark />
-        )}
-        Google
-      </button>
+      {providers.map((provider) => {
+        const Icon = providerIcons[provider];
+        return (
+          <button
+            key={provider}
+            type="button"
+            className={`${authStyles.button} ${authStyles.secondary}`}
+            onClick={() => start(provider)}
+            disabled={pending !== null}
+          >
+            {pending === provider ? (
+              <span className={authStyles.spinner} aria-hidden="true" />
+            ) : (
+              <Icon />
+            )}
+            {providerLabels[provider]}
+          </button>
+        );
+      })}
     </div>
   );
 }
