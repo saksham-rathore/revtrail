@@ -12,7 +12,9 @@ Run `bun run test`, `bun run typecheck`, and `bun run lint` for local checks. Ge
 
 ## Environment variables
 
-`.env.example` lists the variables and local defaults. Production requires the values marked **Yes** below. GitHub and Google sign-in are optional. Each provider needs its own client ID and secret. Email signup and password resets require a working email sender.
+`.env.example` lists the variables and local defaults. Production requires the values marked **Yes** below. GitHub and Google sign-in are optional. Each provider needs its own client ID and secret.
+
+`AUTH_EMAIL_ENABLED=false` temporarily allows signup and sign-in without verifying email addresses and turns off password reset emails. Set it to `true` or remove the override once Resend is ready. Accounts created with email turned off will need to verify their address before signing in after that change.
 
 ### Web app and auth
 

@@ -100,6 +100,27 @@ describe("getEnv", () => {
     expect(getEnabledOAuthProviders()).toEqual([]);
   });
 
+  it("ignores legacy Resend placeholders when account email is disabled", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PHASE", "");
+    vi.stubEnv("DATABASE_URL", "postgres://dbuser:dbpass@localhost:5432/revtrail");
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-real-production-secret-with-more-than-32-chars");
+    vi.stubEnv("BETTER_AUTH_URL", "https://auth.revtrail.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.revtrail.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "upstash-production-token");
+    vi.stubEnv("NEXT_PUBLIC_TRACKER_URL", "https://tracker.revtrail.test");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://auth.revtrail.test");
+    vi.stubEnv("AUTH_EMAIL_ENABLED", "false");
+    vi.stubEnv("RESEND_API_KEY", "placeholder-resend-key");
+    vi.stubEnv("EMAIL_FROM", "Revtrail <hello@yourdomain.com>");
+
+    const { getEnv, isAuthEmailEnabled } = await import("./env");
+
+    expect(isAuthEmailEnabled()).toBe(false);
+    expect(getEnv().RESEND_API_KEY).toBeUndefined();
+    expect(getEnv().EMAIL_FROM).toBeUndefined();
+  });
+
   it("enables only providers with a complete pair of credentials", async () => {
     vi.stubEnv("GITHUB_CLIENT_ID", "github-client-id");
     vi.stubEnv("GITHUB_CLIENT_SECRET", "");

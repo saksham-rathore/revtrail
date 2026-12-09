@@ -32,9 +32,15 @@ function assertThrowawayDatabase(value: string): void {
 }
 
 function childEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const authEmailEnabled = process.env.E2E_AUTH_EMAIL_ENABLED ?? "true";
   const safeEnvironment: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (/DATABASE_URL|BETTER_AUTH|RESEND|UPSTASH|GITHUB|GOOGLE|EMAIL_FROM/i.test(key)) continue;
+    if (
+      /DATABASE_URL|BETTER_AUTH|RESEND|UPSTASH|GITHUB|GOOGLE|EMAIL_FROM|^AUTH_EMAIL_ENABLED$/i.test(
+        key,
+      )
+    )
+      continue;
     safeEnvironment[key] = value;
   }
   return {
@@ -45,6 +51,11 @@ function childEnvironment(overrides: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     DATABASE_URL: databaseUrl,
     BETTER_AUTH_SECRET: "revtrail-e2e-only-secret-value-32-characters-long",
     BETTER_AUTH_URL: webUrl,
+    AUTH_EMAIL_ENABLED: authEmailEnabled,
+    ...(authEmailEnabled === "false" && {
+      RESEND_API_KEY: "placeholder-resend-key",
+      EMAIL_FROM: "Revtrail <hello@yourdomain.com>",
+    }),
     GITHUB_CLIENT_ID: "placeholder-github-client-id",
     GITHUB_CLIENT_SECRET: "placeholder-github-client-secret",
     NEXT_PUBLIC_TRACKER_URL: trackerUrl,

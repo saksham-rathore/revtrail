@@ -2,13 +2,14 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { createDb, schema } from "@revtrail/db";
 import { betterAuth } from "better-auth";
 import { sendEmail } from "@/lib/email";
-import { getEnv, getOAuthProviders } from "@/lib/env";
+import { getEnv, getOAuthProviders, isAuthEmailEnabled } from "@/lib/env";
 import { createSecondaryStorage, getRedis } from "@/lib/redis";
 
 const env = getEnv();
 const db = createDb(env.DATABASE_URL);
 const redis = getRedis();
 const secondaryStorage = redis ? createSecondaryStorage(redis) : undefined;
+const authEmailEnabled = isAuthEmailEnabled();
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
@@ -34,33 +35,37 @@ export const auth = betterAuth({
   socialProviders: getOAuthProviders(),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
+    requireEmailVerification: authEmailEnabled,
     minPasswordLength: 8,
-    sendResetPassword: async ({ user, url }) => {
-      const name = escapeHtml(user.name);
-      const link = escapeHtml(url);
-      await sendEmail({
-        to: user.email,
-        subject: "Reset your Revtrail password",
-        html: `<p>Hi ${name},</p><p>Use the link below to choose a new password.</p><p><a href="${link}">Reset password</a></p>`,
-        text: `Hi ${user.name},\n\nChoose a new password: ${url}`,
-      });
-    },
+    ...(authEmailEnabled && {
+      sendResetPassword: async ({ user, url }) => {
+        const name = escapeHtml(user.name);
+        const link = escapeHtml(url);
+        await sendEmail({
+          to: user.email,
+          subject: "Reset your Revtrail password",
+          html: `<p>Hi ${name},</p><p>Use the link below to choose a new password.</p><p><a href="${link}">Reset password</a></p>`,
+          text: `Hi ${user.name},\n\nChoose a new password: ${url}`,
+        });
+      },
+    }),
   },
-  emailVerification: {
-    sendOnSignUp: true,
-    autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
-      const name = escapeHtml(user.name);
-      const link = escapeHtml(url);
-      await sendEmail({
-        to: user.email,
-        subject: "Verify your Revtrail email",
-        html: `<p>Hi ${name},</p><p>Confirm your email address to finish setting up Revtrail.</p><p><a href="${link}">Verify email</a></p>`,
-        text: `Hi ${user.name},\n\nVerify your email address: ${url}`,
-      });
+  ...(authEmailEnabled && {
+    emailVerification: {
+      sendOnSignUp: true,
+      autoSignInAfterVerification: true,
+      sendVerificationEmail: async ({ user, url }) => {
+        const name = escapeHtml(user.name);
+        const link = escapeHtml(url);
+        await sendEmail({
+          to: user.email,
+          subject: "Verify your Revtrail email",
+          html: `<p>Hi ${name},</p><p>Confirm your email address to finish setting up Revtrail.</p><p><a href="${link}">Verify email</a></p>`,
+          text: `Hi ${user.name},\n\nVerify your email address: ${url}`,
+        });
+      },
     },
-  },
+  }),
   rateLimit: {
     enabled: true,
     window: 60,

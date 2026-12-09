@@ -57,10 +57,15 @@ export function getEnabledOAuthProviders(): OAuthProvider[] {
   return (["github", "google"] as const).filter((provider) => providers[provider] !== undefined);
 }
 
+export function isAuthEmailEnabled() {
+  return process.env.AUTH_EMAIL_ENABLED !== "false";
+}
+
 export function getEnv() {
   if (cachedEnv) return cachedEnv;
 
   const isNextBuild = process.env.NEXT_PHASE === "phase-production-build";
+  const authEmailEnabled = isAuthEmailEnabled();
   if (
     !isNextBuild &&
     (!process.env.BETTER_AUTH_SECRET || isPlaceholder(process.env.BETTER_AUTH_SECRET))
@@ -90,8 +95,10 @@ export function getEnv() {
     NEXT_PUBLIC_APP_URL:
       process.env.NEXT_PUBLIC_APP_URL ||
       (isNextBuild ? buildDefaults.NEXT_PUBLIC_APP_URL : undefined),
-    RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
-    EMAIL_FROM: process.env.EMAIL_FROM || (isNextBuild ? buildDefaults.EMAIL_FROM : undefined),
+    RESEND_API_KEY: authEmailEnabled ? process.env.RESEND_API_KEY || undefined : undefined,
+    EMAIL_FROM: authEmailEnabled
+      ? process.env.EMAIL_FROM || (isNextBuild ? buildDefaults.EMAIL_FROM : undefined)
+      : undefined,
   });
 
   if (!isNextBuild) {

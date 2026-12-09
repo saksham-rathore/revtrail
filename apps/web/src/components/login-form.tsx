@@ -19,7 +19,13 @@ import { OAuthButtons } from "@/components/oauth-buttons";
 import { authClient } from "@/lib/auth-client";
 import type { OAuthProvider } from "@/lib/env";
 
-export function LoginForm({ providers }: { providers: OAuthProvider[] }) {
+export function LoginForm({
+  providers,
+  authEmailEnabled,
+}: {
+  providers: OAuthProvider[];
+  authEmailEnabled: boolean;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -116,9 +122,11 @@ export function LoginForm({ providers }: { providers: OAuthProvider[] }) {
         <AuthField
           label="Password"
           action={
-            <Link href="/forgot-password" className={styles.inlineLink}>
-              Forgot password?
-            </Link>
+            authEmailEnabled ? (
+              <Link href="/forgot-password" className={styles.inlineLink}>
+                Forgot password?
+              </Link>
+            ) : null
           }
         >
           {({ id }) => (

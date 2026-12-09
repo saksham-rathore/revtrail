@@ -16,7 +16,13 @@ import { OAuthButtons } from "@/components/oauth-buttons";
 import { authClient } from "@/lib/auth-client";
 import type { OAuthProvider } from "@/lib/env";
 
-export function SignupForm({ providers }: { providers: OAuthProvider[] }) {
+export function SignupForm({
+  providers,
+  authEmailEnabled,
+}: {
+  providers: OAuthProvider[];
+  authEmailEnabled: boolean;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [isComplete, setIsComplete] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,8 +51,10 @@ export function SignupForm({ providers }: { providers: OAuthProvider[] }) {
         } else {
           setError("We couldn’t create your account. Check your details and try again.");
         }
-      } else {
+      } else if (authEmailEnabled) {
         setIsComplete(true);
+      } else {
+        window.location.assign("/dashboard");
       }
     } catch {
       setError("We couldn’t create your account. Check your connection and try again.");

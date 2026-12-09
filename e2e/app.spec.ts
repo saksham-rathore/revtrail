@@ -4,6 +4,7 @@ import { Webhook } from "../apps/web/node_modules/standardwebhooks/dist/index.js
 
 const baseUrl = `http://localhost:${process.env.E2E_WEB_PORT ?? "3300"}`;
 const trackerUrl = `http://localhost:${process.env.E2E_TRACKER_PORT ?? "8878"}`;
+const authEmailEnabled = process.env.E2E_AUTH_EMAIL_ENABLED !== "false";
 const testUserAgent =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 let ownerSiteId = "";
@@ -30,7 +31,7 @@ async function verificationLinkSince(offset: number): Promise<string> {
   return found;
 }
 
-async function signUpAndVerify(
+async function signUp(
   browser: Browser,
   email: string,
 ): Promise<{ context: BrowserContext; page: Page }> {
@@ -46,11 +47,16 @@ async function signUpAndVerify(
   await page.getByLabel("Email").fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill("e2e-password-2026");
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-
-  const verificationLink = await verificationLinkSince(logOffset);
-  await page.goto(verificationLink);
+  if (authEmailEnabled) {
+    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+    const verificationLink = await verificationLinkSince(logOffset);
+    await page.goto(verificationLink);
+  }
   await expect(page.getByRole("heading", { name: "Add your website" })).toBeVisible();
+  if (!authEmailEnabled) {
+    const newLogs = (await readFile(logPath, "utf8")).slice(logOffset);
+    expect(newLogs).not.toContain("Verify your Revtrail email");
+  }
   return { context, page };
 }
 
@@ -94,7 +100,7 @@ test("signup, tracker installation, delayed payment attribution, and tenant acce
 }) => {
   test.setTimeout(75_000);
   const ownerEmail = `owner-${Date.now()}@example.test`;
-  const { context: ownerContext, page: ownerPage } = await signUpAndVerify(browser, ownerEmail);
+  const { context: ownerContext, page: ownerPage } = await signUp(browser, ownerEmail);
 
   await ownerPage.getByLabel("Site name").fill("E2E Local Site");
   await ownerPage.getByLabel("Website domain").fill("localhost");
@@ -330,7 +336,7 @@ test("signup, tracker installation, delayed payment attribution, and tenant acce
   await expect(eventsPage.getByRole("link", { name: /^e2e_server_event(?:\s|$)/ })).toBeVisible();
 
   const otherEmail = `other-${Date.now()}@example.test`;
-  const { context: otherContext, page: otherPage } = await signUpAndVerify(browser, otherEmail);
+  const { context: otherContext, page: otherPage } = await signUp(browser, otherEmail);
   const privateSiteResponse = await otherPage.goto(`/dashboard/${ownerSiteId}`);
   expect(privateSiteResponse?.status()).toBe(404);
 
@@ -338,10 +344,19 @@ test("signup, tracker installation, delayed payment attribution, and tenant acce
   const signinPage = await signinContext.newPage();
   await signinPage.goto("/login");
   await expect(signinPage.getByRole("button", { name: /^(GitHub|Google)$/ })).toHaveCount(0);
+  await expect(signinPage.getByRole("link", { name: "Forgot password?" })).toHaveCount(
+    authEmailEnabled ? 1 : 0,
+  );
   await signinPage.getByLabel("Email").fill(ownerEmail);
   await signinPage.getByRole("textbox", { name: "Password" }).fill("e2e-password-2026");
   await signinPage.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(signinPage).toHaveURL(new RegExp(`/dashboard/${ownerSiteId}$`));
+  if (!authEmailEnabled) {
+    await signinPage.goto("/forgot-password");
+    await expect(
+      signinPage.getByRole("heading", { name: "Password reset is unavailable" }),
+    ).toBeVisible();
+  }
   await signinContext.close();
 
   await otherContext.close();
