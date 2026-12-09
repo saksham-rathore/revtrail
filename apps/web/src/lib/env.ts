@@ -114,10 +114,6 @@ export function getEnv() {
       throw new Error("Placeholder environment values are only allowed during next build.");
     }
 
-    if (process.env.NODE_ENV === "production" && !env.EMAIL_FROM) {
-      throw new Error("EMAIL_FROM is required in production.");
-    }
-
     if (process.env.NODE_ENV === "production") {
       if (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) {
         throw new Error(
@@ -128,20 +124,8 @@ export function getEnv() {
         throw new Error("NEXT_PUBLIC_TRACKER_URL is required in production.");
       }
 
-      const missingDodoConfig = [
-        ["DODO_API_KEY", env.DODO_API_KEY],
-        ["DODO_ENVIRONMENT", process.env.DODO_ENVIRONMENT],
-        ["DODO_WEBHOOK_SECRET", env.DODO_WEBHOOK_SECRET],
-        ["DODO_PRODUCT_STARTER", env.DODO_PRODUCT_STARTER],
-        ["DODO_PRODUCT_GROWTH", env.DODO_PRODUCT_GROWTH],
-        ["INTEGRATIONS_ENCRYPTION_KEY", env.INTEGRATIONS_ENCRYPTION_KEY],
-        ["NEXT_PUBLIC_APP_URL", process.env.NEXT_PUBLIC_APP_URL],
-      ].filter(([, value]) => !value);
-
-      if (missingDodoConfig.length > 0) {
-        throw new Error(
-          `Dodo Payments configuration is required in production: ${missingDodoConfig.map(([name]) => name).join(", ")}.`,
-        );
+      if (!process.env.NEXT_PUBLIC_APP_URL) {
+        throw new Error("NEXT_PUBLIC_APP_URL is required in production.");
       }
     }
   }

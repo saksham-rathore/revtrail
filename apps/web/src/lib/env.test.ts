@@ -66,4 +66,36 @@ describe("getEnv", () => {
 
     expect(() => getEnv()).toThrow("NEXT_PUBLIC_TRACKER_URL is required in production.");
   });
+
+  it("allows production login configuration without billing or email delivery credentials", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PHASE", "");
+    vi.stubEnv("DATABASE_URL", "postgres://dbuser:dbpass@localhost:5432/revtrail");
+    vi.stubEnv("BETTER_AUTH_SECRET", "a-real-production-secret-with-more-than-32-chars");
+    vi.stubEnv("BETTER_AUTH_URL", "https://auth.revtrail.test");
+    vi.stubEnv("GITHUB_CLIENT_ID", "github-client-id");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "github-client-secret");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-client-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-client-secret");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.revtrail.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "upstash-production-token");
+    vi.stubEnv("NEXT_PUBLIC_TRACKER_URL", "https://tracker.revtrail.test");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://auth.revtrail.test");
+    for (const name of [
+      "DODO_API_KEY",
+      "DODO_ENVIRONMENT",
+      "DODO_WEBHOOK_SECRET",
+      "DODO_PRODUCT_STARTER",
+      "DODO_PRODUCT_GROWTH",
+      "INTEGRATIONS_ENCRYPTION_KEY",
+      "RESEND_API_KEY",
+      "EMAIL_FROM",
+    ]) {
+      vi.stubEnv(name, "");
+    }
+
+    const { getEnv } = await import("./env");
+
+    expect(getEnv().BETTER_AUTH_URL).toBe("https://auth.revtrail.test");
+  });
 });
