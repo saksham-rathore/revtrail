@@ -201,7 +201,7 @@ function PaymentsTable({
           const refund = payment.kind === "refund";
           // Cached demo data can arrive as an ISO string instead of a Date.
           const when = new Date(payment.occurredAt);
-          const direct = payment.referrer === "Direct";
+          const hasReferrer = payment.referrer !== "Direct" && payment.channel !== "Unattributed";
           return (
             <tr key={payment.paymentId}>
               <th scope="row" className={styles.amount} data-refund={refund || undefined}>
@@ -216,12 +216,12 @@ function PaymentsTable({
               <td>
                 <span className={styles.sourceCell}>
                   <SourceIcon
-                    source={direct ? payment.channel : payment.referrer}
-                    host={direct ? null : payment.referrer}
+                    source={hasReferrer ? payment.referrer : payment.channel}
+                    host={hasReferrer ? payment.referrer : null}
                     compact
                   />
                   <span className={styles.truncate}>
-                    {payment.channel} · {payment.referrer}
+                    {hasReferrer ? `${payment.channel} · ${payment.referrer}` : payment.channel}
                   </span>
                 </span>
               </td>

@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "pending_attribution_visitor_id" text;--> statement-breakpoint
+CREATE INDEX "events_pending_attribution_idx" ON "events" USING btree ("site_id","pending_attribution_visitor_id") WHERE "events"."pending_attribution_visitor_id" is not null;

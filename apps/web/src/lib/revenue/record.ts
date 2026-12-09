@@ -1,4 +1,4 @@
-import type { createDb } from "@revtrail/db";
+import { type createDb, lockRevenueAttribution } from "@revtrail/db";
 import { events, sessions, sites, visitors } from "@revtrail/db/schema";
 import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
 
@@ -67,6 +67,16 @@ export async function recordRevenue(
   db: RevtrailDb,
   input: RecordRevenueInput,
 ): Promise<RecordRevenueResult> {
+  return db.transaction(async (transaction) => {
+    await lockRevenueAttribution(transaction, [input.siteId]);
+    return recordRevenueInTransaction(transaction, input);
+  });
+}
+
+async function recordRevenueInTransaction(
+  db: Pick<RevtrailDb, "select" | "insert" | "update">,
+  input: RecordRevenueInput,
+): Promise<RecordRevenueResult> {
   const kind = input.kind ?? "payment";
   const occurredAt = input.occurredAt ?? new Date();
   const currency = input.currency.toUpperCase();
@@ -121,7 +131,7 @@ export async function recordRevenue(
           lte(sessions.startedAt, occurredAt),
         ),
       )
-      .orderBy(desc(sessions.startedAt))
+      .orderBy(desc(sessions.startedAt), desc(sessions.sessionId))
       .limit(1);
 
     if (latestSession) {
@@ -173,11 +183,13 @@ export async function recordRevenue(
       revenueAmount: amount,
       currency,
       paymentId,
+      pendingAttributionVisitorId:
+        !input.originalPaymentId && linkedSessionId === UNATTRIBUTED_ID ? requestedVisitorId : null,
     })
     .onConflictDoNothing({ target: [events.siteId, events.paymentId] })
     .returning({ id: events.id });
 
-  if (kind === "payment") {
+  if (kind === "payment" && inserted) {
     await db
       .update(events)
       .set({

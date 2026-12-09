@@ -7,15 +7,19 @@ export function sourceRow(
   max: number,
   currency: string | null,
 ): BarItem {
-  const direct = source.referrer === "Direct";
+  const hasReferrer = source.referrer !== "Direct" && source.channel !== "Unattributed";
   return {
     key: `${source.channel}:${source.referrer}`,
-    label: direct ? source.channel : source.referrer,
-    sub: direct ? "no referrer" : source.channel,
+    label: hasReferrer ? source.referrer : source.channel,
+    sub: hasReferrer
+      ? source.channel
+      : source.channel === "Unattributed"
+        ? "No matching visit"
+        : "No referrer",
     icon: (
       <SourceIcon
-        source={direct ? source.channel : source.referrer}
-        host={direct ? null : source.referrer}
+        source={hasReferrer ? source.referrer : source.channel}
+        host={hasReferrer ? source.referrer : null}
         compact
       />
     ),

@@ -232,7 +232,16 @@ describe("revenue dashboard queries", () => {
     expect(firstTouch.recentPayments[0]).toMatchObject({
       paymentId: "pay-unattributed",
       currency: "USD",
+      channel: "Unattributed",
+      referrer: "Unattributed",
     });
+    expect(firstTouch.sources).toContainEqual({
+      channel: "Unattributed",
+      referrer: "Unattributed",
+      revenue: 200,
+      payingCustomers: 0,
+    });
+    expect(firstTouch.landingPages.map((page) => page.path)).not.toContain("/");
     expect(firstTouch.recentPayments.find((payment) => payment.kind === "refund")?.amount).toBe(
       -2_500,
     );

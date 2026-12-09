@@ -3,6 +3,7 @@ import { events, sessions, sites, usageMonthly, visitors } from "@revtrail/db/sc
 import { insertSite, insertUser } from "@revtrail/db/test/fixtures";
 import { createPglite } from "@revtrail/db/test/pglite";
 import { describe, expect, it } from "vitest";
+import { recordRevenue } from "../../web/src/lib/revenue/record";
 import type { QueueMessage } from "./schema";
 import { groupBatch, writeBatch } from "./writer";
 
@@ -97,6 +98,78 @@ describe("queue batch grouping", () => {
 });
 
 describe("queue batch writer with migrated Postgres schema", () => {
+  it("attributes an early payment and its refund once the matching visit arrives", async () => {
+    const { db, close } = await createPglite();
+    try {
+      const siteId = "site_revenue";
+      const otherSiteId = "site_other";
+      const visitorId = "late_visitor";
+      const occurredAt = new Date("2026-11-15T10:01:00.000Z");
+      await insertUser(db, "revenue_owner");
+      await insertSite(db, { id: siteId, ownerId: "revenue_owner" });
+      await insertSite(db, { id: otherSiteId, ownerId: "revenue_owner" });
+      const payment = {
+        siteId,
+        visitorId,
+        paymentId: "pay_early",
+        amount: 1200,
+        currency: "USD",
+        occurredAt,
+      };
+      await recordRevenue(db, payment);
+      await recordRevenue(db, { ...payment, siteId: otherSiteId });
+      await recordRevenue(db, {
+        siteId,
+        paymentId: "refund:partial",
+        originalPaymentId: payment.paymentId,
+        kind: "refund",
+        amount: 200,
+        currency: "USD",
+        occurredAt: new Date("2026-11-15T10:05:00.000Z"),
+      });
+
+      const pageview = makeMessage({
+        eventId: crypto.randomUUID(),
+        site: siteId,
+        visitorId,
+        sessionId: "earlier_session",
+        ts: "2026-11-15T10:00:00.000Z",
+        path: "/pricing",
+      });
+      await writeBatch(db, [
+        {
+          ...pageview,
+          eventId: crypto.randomUUID(),
+          sessionId: "later_session",
+          ts: "2026-11-15T10:02:00.000Z",
+        },
+      ]);
+      const stillPending = await db.select().from(events).where(eq(events.type, "revenue"));
+      expect(stillPending.every((event) => event.sessionId === "unattributed")).toBe(true);
+
+      await writeBatch(db, [pageview]);
+      await writeBatch(db, [pageview]);
+      expect((await recordRevenue(db, { ...payment, visitorId: null })).inserted).toBe(false);
+      const revenue = await db.select().from(events).where(eq(events.type, "revenue"));
+      const reconciled = revenue.filter((event) => event.siteId === siteId);
+      expect(reconciled.map(({ revenueAmount }) => revenueAmount).sort()).toEqual([-200, 1200]);
+      for (const event of reconciled) {
+        expect(event).toMatchObject({
+          visitorId,
+          sessionId: "earlier_session",
+          path: "/pricing",
+          pendingAttributionVisitorId: null,
+        });
+      }
+      expect(revenue.find((event) => event.siteId === otherSiteId)).toMatchObject({
+        sessionId: "unattributed",
+        pendingAttributionVisitorId: visitorId,
+      });
+    } finally {
+      await close();
+    }
+  });
+
   it("persists batches idempotently and merges session and visitor first touch", async () => {
     const { db, close } = await createPglite();
     try {

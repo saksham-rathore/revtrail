@@ -2,6 +2,7 @@ import {
   createDb,
   eq,
   events,
+  lockRevenueAttribution,
   sessions,
   sites,
   sql,
@@ -207,6 +208,8 @@ export async function writeBatch(
   if (messages.length === 0) return;
 
   await db.transaction(async (transaction) => {
+    await lockRevenueAttribution(transaction, [...new Set(messages.map(({ site }) => site))]);
+
     // Use RETURNING to aggregate only rows this transaction inserted; retries then cannot double count.
     const inserted = await transaction
       .insert(events)
@@ -247,6 +250,7 @@ export async function writeBatch(
             userId: sql`coalesce(excluded.user_id, ${visitors.userId})`,
           },
         });
+      await reconcilePendingRevenue(transaction, grouped.visitors);
     }
 
     const monthlyUsage = countMonthlyUsage(freshMessages);
@@ -307,6 +311,52 @@ export async function writeBatch(
       }
     }
   });
+}
+
+type BatchTransaction = Parameters<Parameters<BatchDb["transaction"]>[0]>[0];
+
+async function reconcilePendingRevenue(
+  transaction: BatchTransaction,
+  visitors: readonly VisitorAggregate[],
+) {
+  const visitorRows = sql.join(
+    visitors.map(({ siteId, visitorId }) => sql`(${siteId}::text, ${visitorId}::text)`),
+    sql`, `,
+  );
+  await transaction.execute(sql`
+    with candidates as (
+      select pending.id, candidate.visitor_id, candidate.session_id, candidate.entry_path
+      from (values ${visitorRows}) as touched(site_id, visitor_id)
+      join events as pending
+        on pending.site_id = touched.site_id
+        and pending.pending_attribution_visitor_id = touched.visitor_id
+      cross join lateral (
+        select session.visitor_id, session.session_id, session.entry_path
+        from sessions as session
+        where session.site_id = pending.site_id
+          and session.visitor_id = pending.pending_attribution_visitor_id
+          and session.started_at <= pending.ts
+        order by session.started_at desc, session.session_id desc
+        limit 1
+      ) as candidate
+    ), attributed as (
+      update events as pending
+      set visitor_id = candidates.visitor_id, session_id = candidates.session_id,
+          path = candidates.entry_path, pending_attribution_visitor_id = null
+      from candidates
+      where pending.id = candidates.id
+      returning pending.site_id, pending.payment_id, pending.props,
+                pending.visitor_id, pending.session_id, pending.hostname, pending.path
+    )
+    update events as refund
+    set visitor_id = attributed.visitor_id, session_id = attributed.session_id,
+        hostname = attributed.hostname, path = attributed.path
+    from attributed
+    where refund.site_id = attributed.site_id
+      and refund.type = 'revenue'
+      and refund.props->>'originalPaymentId' = attributed.payment_id
+      and attributed.props->>'kind' = 'payment'
+  `);
 }
 
 export async function consumeQueue(

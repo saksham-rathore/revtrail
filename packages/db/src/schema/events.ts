@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   char,
@@ -35,6 +36,7 @@ export const events = pgTable(
     revenueAmount: bigint("revenue_amount", { mode: "number" }),
     currency: char("currency", { length: 3 }),
     paymentId: text("payment_id"),
+    pendingAttributionVisitorId: text("pending_attribution_visitor_id"),
   },
   (table) => [
     index("events_site_ts_idx").on(table.siteId, table.ts),
@@ -42,6 +44,9 @@ export const events = pgTable(
     index("events_site_session_idx").on(table.siteId, table.sessionId),
     uniqueIndex("events_site_payment_unique").on(table.siteId, table.paymentId),
     uniqueIndex("events_event_id_unique").on(table.eventId),
+    index("events_pending_attribution_idx")
+      .on(table.siteId, table.pendingAttributionVisitorId)
+      .where(sql`${table.pendingAttributionVisitorId} is not null`),
   ],
 );
 

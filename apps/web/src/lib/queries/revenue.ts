@@ -339,8 +339,10 @@ async function getRevenueBySource(
       SELECT
         visitor_id,
         revenue_amount,
-        ${sql.raw(buildChannelCaseSql())} AS channel,
-        COALESCE(NULLIF(${sql.raw(buildNormalizedHostSql())}, ''), 'Direct') AS referrer
+        CASE WHEN visitor_id = 'unattributed' THEN 'Unattributed'
+             ELSE ${sql.raw(buildChannelCaseSql())} END AS channel,
+        CASE WHEN visitor_id = 'unattributed' THEN 'Unattributed'
+             ELSE COALESCE(NULLIF(${sql.raw(buildNormalizedHostSql())}, ''), 'Direct') END AS referrer
       FROM attributed_revenue
     ), visitor_source_totals AS (
       SELECT channel, referrer, visitor_id, SUM(revenue_amount)::bigint AS net
@@ -376,17 +378,17 @@ async function getRevenueLandingPages(
     WITH visitor_pages AS (
       SELECT
         event.visitor_id,
-        COALESCE(session.entry_path, '/') AS path,
+        session.entry_path AS path,
         SUM(event.revenue_amount)::bigint AS net
       FROM events AS event
-      LEFT JOIN sessions AS session
+      JOIN sessions AS session
         ON session.site_id = event.site_id AND session.session_id = event.session_id
       WHERE event.site_id = ${siteId}
         AND event.type = 'revenue'
         AND event.currency = ${currency}
         AND event.ts >= ${range.from.toISOString()}
         AND event.ts < ${range.to.toISOString()}
-      GROUP BY event.visitor_id, COALESCE(session.entry_path, '/')
+      GROUP BY event.visitor_id, session.entry_path
     )
     SELECT
       path,
@@ -439,8 +441,10 @@ async function getRecentRevenuePayments(
       amount,
       currency,
       CASE WHEN amount < 0 OR payment_id LIKE 'refund:%' THEN 'refund' ELSE 'payment' END AS kind,
-      ${sql.raw(buildChannelCaseSql())} AS channel,
-      COALESCE(NULLIF(${sql.raw(buildNormalizedHostSql())}, ''), 'Direct') AS referrer,
+      CASE WHEN visitor_id = 'unattributed' THEN 'Unattributed'
+           ELSE ${sql.raw(buildChannelCaseSql())} END AS channel,
+      CASE WHEN visitor_id = 'unattributed' THEN 'Unattributed'
+           ELSE COALESCE(NULLIF(${sql.raw(buildNormalizedHostSql())}, ''), 'Direct') END AS referrer,
       country,
       occurred_at
     FROM attributed

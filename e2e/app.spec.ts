@@ -88,18 +88,76 @@ test("public demo pages render without authentication", async ({ page }) => {
   }
 });
 
-test("signup, tracker installation, custom events, and tenant access work end to end", async ({
+test("signup, tracker installation, delayed payment attribution, and tenant access work end to end", async ({
   browser,
 }) => {
+  test.setTimeout(75_000);
   const ownerEmail = `owner-${Date.now()}@example.test`;
   const { context: ownerContext, page: ownerPage } = await signUpAndVerify(browser, ownerEmail);
 
   await ownerPage.getByLabel("Site name").fill("E2E Local Site");
   await ownerPage.getByLabel("Website domain").fill("localhost");
+  const timezone = new Date().getUTCHours() === 23 ? "Pacific/Honolulu" : "UTC";
+  await ownerPage.getByLabel("Reporting timezone").fill(timezone);
   await ownerPage.getByRole("button", { name: "Continue to install" }).click();
   await expect(ownerPage).toHaveURL(/\/dashboard\/site_[^/]+\/settings\?welcome=1$/);
   ownerSiteId = new URL(ownerPage.url()).pathname.split("/")[2]!;
   await expect(ownerPage.getByText("Waiting for the first event…")).toBeVisible();
+
+  const dodoSecret = `whsec_${Buffer.from("revtrail-e2e-dodo-secret").toString("base64")}`;
+  await ownerPage.getByLabel("Webhook signing secret").fill(dodoSecret);
+  await ownerPage.getByRole("button", { name: "Connect Dodo" }).click();
+  await expect(ownerPage.getByText("Waiting for first webhook")).toBeVisible();
+
+  const trackedVisitorId = crypto.randomUUID();
+  const webhookId = `e2e-payment-${Date.now()}`;
+  const paymentId = `pay_${webhookId}`;
+  // Set the signed fixture's occurrence time after the visit we are about to collect.
+  // This tests arrival order without depending on the local queue flush timing.
+  const occurredAt = new Date(Date.now() + 60_000).toISOString();
+  const payment = {
+    payload_type: "Payment",
+    payment_id: paymentId,
+    total_amount: 1_299,
+    currency: "USD",
+    created_at: occurredAt,
+    metadata: { revtrail_vid: trackedVisitorId },
+    customer: { customer_id: "cus_e2e", email: "customer@example.test", name: "E2E Customer" },
+  };
+  async function sendWebhook(id: string, type: string, data: object) {
+    const time = new Date();
+    const body = JSON.stringify({
+      business_id: "bus_e2e",
+      type,
+      timestamp: time.toISOString(),
+      data,
+    });
+    return ownerContext.request.post(`${baseUrl}/api/webhooks/dodo/${ownerSiteId}`, {
+      headers: {
+        "content-type": "application/json",
+        "webhook-id": id,
+        "webhook-timestamp": String(Math.floor(time.getTime() / 1_000)),
+        "webhook-signature": new Webhook(dodoSecret).sign(id, time, body),
+      },
+      data: body,
+    });
+  }
+  expect((await sendWebhook(webhookId, "payment.succeeded", payment)).status()).toBe(200);
+  const refund = await sendWebhook(`${webhookId}-refund`, "refund.succeeded", {
+    payload_type: "Refund",
+    refund_id: `ref_${webhookId}`,
+    payment_id: paymentId,
+    amount: 200,
+    currency: "USD",
+    created_at: occurredAt,
+    customer: payment.customer,
+  });
+  expect(refund.status()).toBe(200);
+
+  const revenuePage = await ownerContext.newPage();
+  await revenuePage.goto(`/dashboard/${ownerSiteId}/revenue?range=7d`);
+  const payments = revenuePage.getByRole("region", { name: "Recent payments" });
+  await expect(payments.getByText("Unattributed", { exact: true })).toHaveCount(2);
 
   const trackerPage = await ownerContext.newPage();
   const collectionStatuses: number[] = [];
@@ -107,6 +165,7 @@ test("signup, tracker installation, custom events, and tenant access work end to
     if (new URL(response.url()).pathname === "/collect") collectionStatuses.push(response.status());
   });
   await trackerPage.goto("/?utm_source=newsletter&utm_medium=email");
+  await trackerPage.evaluate((id) => localStorage.setItem("trail_vid", id), trackedVisitorId);
   await trackerPage.evaluate(
     ({ scriptUrl, siteId }) =>
       new Promise<void>((resolve, reject) => {
@@ -125,13 +184,14 @@ test("signup, tracker installation, custom events, and tenant access work end to
     .toBeGreaterThan(0);
   expect(collectionStatuses[0]).toBe(202);
   await expect(ownerPage.getByText("Receiving data")).toBeVisible({ timeout: 15_000 });
-  const trackedVisitorId = await trackerPage.evaluate(() =>
+  const browserVisitorId = await trackerPage.evaluate(() =>
     (
       window as unknown as {
         trail: { visitorId: () => string };
       }
     ).trail.visitorId(),
   );
+  expect(browserVisitorId).toBe(trackedVisitorId);
 
   const overview = await ownerContext.newPage();
   await overview.goto(`/dashboard/${ownerSiteId}`);
@@ -165,49 +225,27 @@ test("signup, tracker installation, custom events, and tenant access work end to
   await eventsPage.getByRole("tab", { name: "source" }).click();
   await expect(eventsPage.getByText("playwright", { exact: true })).toBeVisible();
 
-  const dodoSecret = `whsec_${Buffer.from("revtrail-e2e-dodo-secret").toString("base64")}`;
-  await ownerPage.getByLabel("Webhook signing secret").fill(dodoSecret);
-  await ownerPage.getByRole("button", { name: "Connect Dodo" }).click();
-  await expect(ownerPage.getByText("Waiting for first webhook")).toBeVisible();
+  await revenuePage.reload();
+  await expect(payments.getByRole("row")).toHaveCount(3);
+  await expect(payments.getByText("Unattributed", { exact: true })).toHaveCount(0);
+  const emailRows = payments.getByRole("row").filter({ hasText: "Email" });
+  await expect(emailRows.filter({ hasText: "Payment" })).toContainText("$12.99");
+  await expect(emailRows.filter({ hasText: "Refund" })).toContainText("$2.00");
+  const source = revenuePage.getByRole("region", { name: "Revenue by source" });
+  await expect(source.getByText("Email", { exact: true })).toBeVisible();
+  await expect(source.getByText("$10.99", { exact: true })).toBeVisible();
+  expect((await sendWebhook(webhookId, "payment.succeeded", payment)).status()).toBe(200);
+  await revenuePage.reload();
+  await expect(payments.getByRole("row")).toHaveCount(3);
+  await expect(source.getByText("$10.99", { exact: true })).toBeVisible();
 
-  const webhookId = `e2e-payment-${Date.now()}`;
-  const webhookTime = new Date();
-  const webhookBody = JSON.stringify({
-    business_id: "bus_e2e",
-    type: "payment.succeeded",
-    timestamp: webhookTime.toISOString(),
-    data: {
-      payload_type: "Payment",
-      payment_id: `pay_${webhookId}`,
-      total_amount: 1_299,
-      currency: "USD",
-      created_at: webhookTime.toISOString(),
-      metadata: { revtrail_vid: trackedVisitorId },
-      customer: { customer_id: "cus_e2e", email: "customer@example.test", name: "E2E Customer" },
-    },
-  });
-  const webhookSignature = new Webhook(dodoSecret).sign(webhookId, webhookTime, webhookBody);
-  const webhookResponse = await ownerContext.request.post(
-    `${baseUrl}/api/webhooks/dodo/${ownerSiteId}`,
-    {
-      headers: {
-        "content-type": "application/json",
-        "webhook-id": webhookId,
-        "webhook-timestamp": String(Math.floor(webhookTime.getTime() / 1_000)),
-        "webhook-signature": webhookSignature,
-      },
-      data: webhookBody,
-    },
-  );
-  expect(webhookResponse.status()).toBe(200);
-
-  const revenuePage = await ownerContext.newPage();
-  await revenuePage.goto(`/dashboard/${ownerSiteId}/revenue?range=7d`);
-  const paymentRow = revenuePage
-    .getByRole("region", { name: "Recent payments" })
-    .getByRole("row")
-    .filter({ hasText: "Email · Direct" });
-  await expect(paymentRow).toContainText("$12.99");
+  const campaignsPage = await ownerContext.newPage();
+  await campaignsPage.goto(`/dashboard/${ownerSiteId}/sources?range=7d&tab=utm&utm=source`);
+  const newsletter = campaignsPage
+    .getByRole("region", { name: "UTM report" })
+    .getByRole("listitem")
+    .filter({ has: campaignsPage.getByText("newsletter", { exact: true }) });
+  await expect(newsletter).toContainText("$10.99");
 
   await ownerPage.goto("/dashboard/account/api-keys");
   await ownerPage.getByLabel("Key name").fill("E2E integration key");

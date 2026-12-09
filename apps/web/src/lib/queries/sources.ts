@@ -142,7 +142,7 @@ export async function getSourceReport(
         event.visitor_id,
         event.revenue_amount
       FROM events AS event
-      LEFT JOIN ${sessions}
+      JOIN ${sessions}
         ON ${sessions.siteId} = event.site_id
         AND ${sessions.sessionId} = event.session_id
       WHERE event.site_id = ${siteId}

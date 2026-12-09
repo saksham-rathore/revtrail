@@ -3,6 +3,7 @@ import postgres from "postgres";
 import * as schema from "./schema";
 
 export { desc, eq, sql } from "drizzle-orm";
+export { lockRevenueAttribution } from "./revenue-attribution";
 export * from "./schema";
 export { schema };
 
